@@ -33,35 +33,6 @@ public sealed class EntityScanTests
                 .Select(m => m.Identifier.Text + " " + Slice.Flat(m.ParameterList.Parameters[3].Type!)));
     }
 
-    [Fact(DisplayName = "a link written with null names is refused by its constraint, not built")]
-    public void Null_link_names_are_invalid()
-    {
-        const string source = Slice.Usings + """
-            [Table("posts")] public class Post
-            {
-                public System.Guid Id { get; set; }
-                [ManyToMany(null!, null!, null!)]
-                [LinkForeignKey(LinkForeignKeyEnd.Source, "fk_posts_tags", ReferentialAction.Cascade)]
-                public System.Collections.Generic.List<Tag> Tags { get; set; } = new();
-            }
-            [Table("tags")] public class Tag { public System.Guid Id { get; set; } }
-            """;
-
-        var run = Slice.Generate(source);
-
-        var entity = Slice.At(source, "class ", "Post");
-        Slice.Same(
-            [
-                Invalid(entity, "<schema>", "InvalidName"),
-                Invalid(entity, "<schema>", "UnmappedColumn"),
-                Invalid(
-                    Slice.At(source, "[", "LinkForeignKey(LinkForeignKeyEnd.Source, \"fk_posts_tags\", ReferentialAction.Cascade)"),
-                    "Tags", "InvalidName"),
-            ],
-            run.Diagnostics);
-        Slice.InOrder([], run.Calls("LinkForeignKey"));
-    }
-
     [Fact(DisplayName = "an unresolved document column is left to the compiler and an array with an inverse key is unmapped")]
     public void Members_without_a_column_type()
     {
@@ -115,8 +86,4 @@ public sealed class EntityScanTests
             ],
             run.Calls("Property"));
     }
-
-    private static string Invalid(string at, string navigation, string reason) => Slice.Error(
-        at, "ORMLITE035",
-        "Foreign key on 'posts." + navigation + "': " + reason + ". The generated schema baseline is withheld.");
 }

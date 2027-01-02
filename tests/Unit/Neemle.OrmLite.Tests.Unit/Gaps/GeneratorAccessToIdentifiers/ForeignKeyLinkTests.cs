@@ -59,6 +59,16 @@ public sealed class ForeignKeyLinkTests
             Refused(source, "InvalidName"),
         ]);
 
+    [Fact(DisplayName = "a link written with null names is refused on the join and on its constraint")]
+    public void Null_join_names() => OneChange(
+        Links, Keys, "\"post_tags\", \"post_id\", \"tag_id\"", "null!, null!, null!",
+        source =>
+        [
+            Invalid(PostAt(source), "posts", "<schema>", "InvalidName"),
+            Invalid(PostAt(source), "posts", "<schema>", "UnmappedColumn"),
+            Refused(source, "InvalidName"),
+        ]);
+
     [Fact(DisplayName = "one column for both ends is refused on the join")]
     public void The_two_columns_differ() => OneChange(
         Links, Keys, "\"post_id\"", "\"TAG_ID\"",

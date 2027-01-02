@@ -56,14 +56,33 @@ internal static class ForeignKeyFixture
         params MetadataReference[] libraries)
     {
         Succeeds(extra, keys, libraries);
-        var at = extra.IndexOf(find, StringComparison.Ordinal);
-        Assert.True(at >= 0 && extra.IndexOf(find, at + 1, StringComparison.Ordinal) < 0, "not exactly once: " + find);
-        var source = Base + extra.Replace(find, replacement, StringComparison.Ordinal);
+        var source = Changed(extra, find, replacement);
 
-        var run = Slice.Generate(source, libraries);
+        Refuses(Slice.Generate(source, libraries), expected(source));
+    }
 
-        Slice.Same(expected(source), run.Diagnostics);
+    /// <summary>As <see cref="OneChange"/>, for a change that leaves the fixture with one compiler error.</summary>
+    internal static void OneBrokenChange(
+        string extra, string[] keys, string find, string replacement, string? error, Func<string, string[]> expected)
+    {
+        Succeeds(extra, keys);
+        var source = Changed(extra, find, replacement);
+
+        Refuses(
+            Slice.Generate(Slice.Compilation(source), inputErrors: error is null ? [] : [error]), expected(source));
+    }
+
+    internal static void Refuses(Outcome run, string[] expected)
+    {
+        Slice.Same(expected, run.Diagnostics);
         Slice.Same([], run.Calls("ForeignKey", "LinkForeignKey"));
         Assert.False(run.Declares("FixtureSchema"));
+    }
+
+    private static string Changed(string extra, string find, string replacement)
+    {
+        var at = extra.IndexOf(find, StringComparison.Ordinal);
+        Assert.True(at >= 0 && extra.IndexOf(find, at + 1, StringComparison.Ordinal) < 0, "not exactly once: " + find);
+        return Base + extra.Replace(find, replacement, StringComparison.Ordinal);
     }
 }
