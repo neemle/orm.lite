@@ -52,7 +52,7 @@ internal sealed class OneToOneAnalysis
     private Entity? Target(Entity owner, OneToOneIntent intent)
     {
         var target = _entities.FirstOrDefault(e => e.Full == intent.Target);
-        if (target is null || !Supported(owner) || owner.Full == target.Full)
+        if (target is null || !Supported(owner) || !Supported(target) || owner.Full == target.Full)
         { Error(owner, intent, "UnsupportedSchema"); return null; }
         if (!intent.Assignable) { Error(owner, intent, "InvalidNullability"); return null; }
         return target;
@@ -75,14 +75,14 @@ internal sealed class OneToOneAnalysis
         if (primary is null || Key(owner) is null) { Error(owner, intent, "UnsupportedKey"); return null; }
         if (local is null) { Error(owner, intent, "UnmappedForeignKey"); return null; }
         if (ForeignKeyAnalysis.Shape(local) != ForeignKeyAnalysis.Shape(primary))
-        { Error(owner, intent, "IncompatibleKey"); return null; }
+        { Error(owner, intent, "OtherKey"); return null; }
         return (local, primary);
     }
 
     private void Add(Entity owner, Entity target, OneToOneIntent intent, (Prop Local, Prop Key) columns,
         ForeignKeyIntent constraint)
     {
-        if (_models.Any(m => m.ForeignKeyColumn == columns.Local.Column)
+        if (_models.Any(m => m.OwnerFull == owner.Full && m.ForeignKeyColumn == columns.Local.Column)
             || !_inverse.Add(target.Full + "\0" + intent.Inverse))
         { Error(owner, intent, "AmbiguousPair"); return; }
         _models.Add(new OneToOneModel(intent, owner.Full, target.Full, columns.Local.Column, columns.Key.Column)
@@ -96,7 +96,7 @@ internal sealed class OneToOneAnalysis
     private ForeignKeyIntent? Constraint(Entity owner, OneToOneIntent intent)
     {
         var keys = owner.ForeignKeyIntents.Where(i => i.Navigation == intent.Navigation && i.End is null).ToArray();
-        if (keys.Length == 1 && intent.UniqueName.Length != 0) return keys[0];
+        if (keys.Length == 1) return keys[0];
         Error(owner, intent, "MissingConstraintIntent");
         return null;
     }

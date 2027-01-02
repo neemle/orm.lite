@@ -68,7 +68,7 @@ public sealed class MigrationGenerator : IIncrementalGenerator
 
         var ordered = MigrationVersions.Check(spc, migs)
             .Where(m => m.Reversibility is not null && m.Shape is null)
-            .OrderByDescending(m => m.Version, StringComparer.Ordinal)
+            .OrderBy(m => m.Version, StringComparer.Ordinal)
             .ThenBy(m => m.Type, StringComparer.Ordinal)
             .ToArray();
 
