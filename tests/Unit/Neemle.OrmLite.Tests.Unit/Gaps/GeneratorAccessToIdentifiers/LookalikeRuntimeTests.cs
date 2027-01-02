@@ -54,7 +54,7 @@ public sealed class LookalikeRuntimeTests
                 }
                 public class ViewAttribute : System.Attribute
                 {
-                    public bool Materialized { get; set; }
+                    public object Materialized { get; set; } = false;
                     public bool Recursive { get; set; }
                 }
                 public class Query<T> { public object AsView<TView>() => new(); }
@@ -69,6 +69,7 @@ public sealed class LookalikeRuntimeTests
             [Neemle.OrmLite.View(Materialized = false)] public class Live { }
             [Neemle.OrmLite.View(Recursive = true)] public class Walked { }
             [Neemle.OrmLite.Holder.View(Materialized = true)] public class Held { }
+            [Neemle.OrmLite.View(Materialized = "true")] public class Spelt { }
             public static class Use
             {
                 public static void Run(
@@ -84,6 +85,7 @@ public sealed class LookalikeRuntimeTests
                     b.CreateView(q.AsView<Live>());
                     b.CreateView(q.AsView<Walked>());
                     b.CreateView(q.AsView<Held>());
+                    b.CreateView(q.AsView<Spelt>());
                     b.CreateView(plain.AsView<Stored>());
                 }
             }

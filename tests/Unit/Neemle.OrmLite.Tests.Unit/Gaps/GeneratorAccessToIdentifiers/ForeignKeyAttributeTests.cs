@@ -45,23 +45,26 @@ public sealed class ForeignKeyAttributeTests
         Slice.Same([Invalid(Slice.At(source, "[", attribute), table, navigation, "InvalidName")], run.Diagnostics);
     }
 
-    [Fact(DisplayName = "an attribute that does not bind its arguments is still refused as a declaration")]
-    public void A_short_attribute_is_refused()
+    [Theory(DisplayName = "an attribute that does not bind its arguments is still refused as a declaration")]
+    [InlineData("ForeignKey(\"fk_short\")", "Parent Parent", "Parent", "CS7036", "InvalidName")]
+    [InlineData("LinkForeignKey(LinkForeignKeyEnd.Source)",
+        "System.Collections.Generic.List<Parent> Parents", "Parents", "CS7036", "InvalidName")]
+    [InlineData("ForeignKey(\"fk_broken\", Nothing)", "Parent Parent", "Parent", "CS0103", "InvalidDeleteAction")]
+    public void A_broken_attribute_is_refused(
+        string attribute, string member, string navigation, string error, string reason)
     {
-        const string source = Slice.Usings + """
+        var source = Slice.Usings + """
             [Table("parents")] public class Parent { public System.Guid Id { get; set; } }
             [Table("children")] public class Child
             {
                 public System.Guid Id { get; set; }
                 public System.Guid ParentId { get; set; }
-                [ForeignKey("fk_short")] public Parent Parent { get; set; } = null!;
-            }
-            """;
 
-        var run = Slice.Generate(Slice.Compilation(source), inputErrors: ["CS7036"]);
+            """ + (navigation == "Parents" ? "[ManyToMany(\"links\", \"child_id\", \"parent_id\")] " : "")
+            + "[" + attribute + "] public " + member + " { get; set; } = null!; }";
 
-        Slice.Same(
-            [Invalid(Slice.At(source, "[", "ForeignKey(\"fk_short\")"), "children", "Parent", "InvalidName")],
-            run.Diagnostics);
+        var run = Slice.Generate(Slice.Compilation(source), inputErrors: [error]);
+
+        Slice.Same([Invalid(Slice.At(source, "[", attribute), "children", navigation, reason)], run.Diagnostics);
     }
 }

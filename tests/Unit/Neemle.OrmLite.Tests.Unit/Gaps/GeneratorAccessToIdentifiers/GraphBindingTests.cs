@@ -115,6 +115,45 @@ public sealed class GraphBindingTests
         Slice.Same(["NoteOrm"], run.ClassesWith("RegisterSave"));
     }
 
+    [Fact(DisplayName = "a computed one-to-one navigation is refused on both sides and gets no loader")]
+    public void A_computed_one_to_one_is_refused()
+    {
+        const string source = Slice.Usings + """
+            [Table("people")] public class Person
+            {
+                public System.Guid Id { get; set; }
+                [InverseOneToOne("Person")] public Passport? Passport { get; set; }
+            }
+            [Table("passports")] public class Passport
+            {
+                public System.Guid Id { get; set; }
+                public System.Guid PersonId { get; set; }
+                [OneToOne("PersonId", "Passport")]
+                [ForeignKey("fk_passport_person", ReferentialAction.Cascade)]
+                [OneToOneUnique("uq_passport_person")]
+                public Person? Person => null;
+            }
+            """;
+
+        var run = Slice.Generate(source);
+
+        Slice.Same(
+            [
+                Slice.Error(
+                    Slice.At(source, "Person? ", "Person"), "ORMLITE036",
+                    "One-to-one navigation 'Passport.Person': InvalidNullability. The generated schema baseline is "
+                    + "withheld."),
+                Slice.Error(
+                    Slice.At(source, "Passport? ", "Passport"), "ORMLITE036",
+                    "One-to-one navigation 'Person.Passport': InvalidInverse. The generated schema baseline is "
+                    + "withheld."),
+            ],
+            run.Diagnostics);
+        Slice.InOrder([], run.ClassesWith("LoadPersonAsync"));
+        Slice.InOrder([], run.ClassesWith("LoadPassportAsync"));
+        Assert.False(run.Declares("FixtureSchema"));
+    }
+
     private static string Binding(
         string source, string target, string key, string navigation, string column, string read) => Slice.Flat(
         "new global::Neemle.OrmLite.GraphCollectionBinding<global::Fixture." + source + ", global::Fixture." + target
