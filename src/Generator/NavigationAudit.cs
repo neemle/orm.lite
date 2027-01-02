@@ -122,6 +122,6 @@ internal static class NavigationAudit
     /// </summary>
     private static bool Covers(Entity e, string member) =>
         (!e.ExcludedMembers.IsDefaultOrEmpty && e.ExcludedMembers.Contains(member))
-        || e.MemberIssues.Any(i => i.Member == member + "?")
+        || e.MemberIssues.Any(i => i.Member == member)
         || e.Unmapped.Any(u => u.Property == member);
 }

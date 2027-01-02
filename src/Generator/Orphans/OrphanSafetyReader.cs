@@ -37,8 +37,8 @@ internal static class OrphanSafetyReader
                 !declaration.Modifiers.Any(SyntaxKind.PartialKeyword)
                 && accessors.Accessors.All(a => a.Body is null && a.ExpressionBody is null),
             ParameterSyntax { Parent: ParameterListSyntax { Parent: RecordDeclarationSyntax } } =>
-                property.GetMethod?.IsImplicitlyDeclared == true,
-            _ => true,
+                property.GetMethod?.IsImplicitlyDeclared != true,
+            _ => false,
         });
 
     private static bool SafeList(IPropertySymbol? property) => Safe(property)

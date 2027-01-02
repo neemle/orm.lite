@@ -62,7 +62,7 @@ internal sealed class OneToOneAnalysis
     {
         var inverse = target.OneToOneIntents.FirstOrDefault(i => i.Navigation == intent.Inverse);
         if (inverse is null || inverse.Owner || inverse.UniqueName.Length != 0
-            || inverse.ForeignKey != intent.Navigation)
+            || inverse.Target != owner.Full || inverse.ForeignKey != intent.Navigation)
         { Error(owner, intent, "InvalidInverse"); return false; }
         if (!inverse.Assignable) { Error(owner, intent, "InvalidNullability"); return false; }
         return true;
@@ -110,7 +110,7 @@ internal sealed class OneToOneAnalysis
                 StringComparison.OrdinalIgnoreCase)))
         { Error(owner, intent, "ConflictingConstraint"); return false; }
         if (_providers.Providers.Any(p => _providers.Find(p)?.MaxIdentifierBytes is { } limit
-            && Encoding.UTF8.GetByteCount(intent.UniqueName) > limit))
+            && Encoding.UTF8.GetByteCount(intent.UniqueName) >= limit))
         { Error(owner, intent, "ConflictingConstraint: identifier exceeds provider byte limit"); return false; }
         return true;
     }
@@ -124,8 +124,7 @@ internal sealed class OneToOneAnalysis
     }
 
     private static bool Supported(Entity e) => e.Managed && !e.IsView && !OrmGenerator.Dropped(e);
-    private static Prop? Key(Entity e) => e.Props.Count(p => p.IsKey) == 1
-        && e.LostKeys.IsEmpty ? e.Props.FirstOrDefault(p => p.IsKey && !p.Nullable && p.Type != "Json") : null;
+    private static Prop? Key(Entity e) => e.Props.Count(p => p.IsKey) == 1 ? e.Props.FirstOrDefault(p => p.IsKey && !p.Nullable && p.Type != "Json") : null;
 
     private void Error(Entity owner, OneToOneIntent intent, string reason)
     {

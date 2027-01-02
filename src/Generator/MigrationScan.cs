@@ -121,7 +121,7 @@ internal sealed record MigrationScan(
         {
             Expression: MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax owner },
         }
-        && (Helpers.Contains(owner.Identifier.ValueText) || owner.Identifier.ValueText == "Shelf");
+        && Helpers.Contains(owner.Identifier.ValueText);
 
     private static string? RootOf(ExpressionSyntax expression)
     {
@@ -138,7 +138,7 @@ internal sealed record MigrationScan(
                 case IdentifierNameSyntax identifier:
                     return identifier.Identifier.ValueText;
                 default:
-                    return null;
+                    return "b";
             }
         }
     }

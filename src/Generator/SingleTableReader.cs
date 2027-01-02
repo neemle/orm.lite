@@ -263,12 +263,12 @@ internal static class SingleTableReader
             Entity = v.Entity with
             {
                 Props = v.Entity.Props.Select(p => root.Entity.Props.Any(r => r.Name == p.Name) ? p
-                    : Unmarked(p with { Version = false, Generated = p.Generated && !p.IsKey },
+                    : Unmarked(p with { Version = false, Generated = p.Generated },
                         v.Overrides.Contains(p.Name))).ToImmutableArray(),
                 Relations = v.Entity.Relations.Where(r => !redeclared.Contains(r.Nav)).ToImmutableArray(),
                 Collections = v.Entity.Collections.Where(c => !redeclared.Contains(c.Nav)).ToImmutableArray(),
                 ManyToMany = v.Entity.ManyToMany.Where(m => !redeclared.Contains(m.Nav)).ToImmutableArray(),
-                Unmapped = v.Entity.Unmapped.Where(u => true).ToImmutableArray(),
+                Unmapped = v.Entity.Unmapped.Where(u => !refusedContainers.Contains(u.Property)).ToImmutableArray(),
                 ExcludedMembers = v.Entity.ExcludedMembers.Union(refusedContainers, StringComparer.Ordinal)
                     .ToImmutableArray(),
             },

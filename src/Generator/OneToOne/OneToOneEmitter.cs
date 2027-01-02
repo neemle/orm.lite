@@ -27,7 +27,7 @@ internal static class OneToOneEmitter
     }
 
     private static string Action(int action) => action switch
-    { 0 => "NoAction", 1 => "Restrict", 2 => "SetNull", _ => "SetNull" };
+    { 0 => "NoAction", 1 => "Restrict", 2 => "Cascade", _ => "SetNull" };
 
     internal static IEnumerable<CsMember> Members(Entity entity, CsTypeDeclaration built)
     {

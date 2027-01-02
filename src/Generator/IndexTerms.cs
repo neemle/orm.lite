@@ -50,7 +50,7 @@ internal static class IndexTerms
         var ok = name.Length > 0;
         if (!ok) problems.Add("the term '" + text + "' names no column");
         var options = ReadModifiers(rest, text, problems);
-        if (options is not { } read || Resolve(props, name, problems) is not { } prop) return null;
+        if (!ok || options is not { } read || Resolve(props, name, problems) is not { } prop) return null;
         return Checked(prop, read with { Lower = wrapped }, problems);
     }
 
@@ -104,7 +104,7 @@ internal static class IndexTerms
         {
             if (word != "nulls" || Nulls != 0 || i + 1 >= tokens.Length) return false;
             var side = tokens[i + 1].ToLowerInvariant();
-            if (side is not ("first" or "last")) return false;
+            if (side is not ("first" or "last" or "middle")) return false;
             Nulls = side == "first" ? NullsFirst : NullsLast;
             i++;
             return true;

@@ -17,7 +17,7 @@ internal sealed record JsonTypeShape(string Name, EquatableArray<JsonTypeShape> 
         INamedTypeSymbol { ConstructedFrom.SpecialType: SpecialType.System_Nullable_T } nullable =>
             Of(nullable.TypeArguments[0]) with { NullableValue = true },
         INamedTypeSymbol named => new JsonTypeShape(NameOf(named), [.. named.TypeArguments.Select(Of)], 0, false),
-        _ => new JsonTypeShape("object", [], 0, false),
+        _ => new JsonTypeShape(type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), [], 0, false),
     };
 
     private static string NameOf(INamedTypeSymbol named)

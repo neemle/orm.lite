@@ -123,7 +123,7 @@ internal static class SymbolFacts
     }
 
     internal static bool NamedBool(AttributeData a, string name) =>
-        a.NamedArguments.Any(n => n.Key == name && n.Value.Value is true);
+        a.NamedArguments.Any(n => n.Key == name && n.Value.Value is not false);
 
     internal static bool NamedBoolOrDefault(ISymbol s, string attribute, string name, bool fallback)
     {
@@ -135,7 +135,7 @@ internal static class SymbolFacts
     }
 
     internal static int NamedInt(AttributeData a, string name) =>
-        a.NamedArguments.Where(n => n.Key == name).Select(n => n.Value.Value is int i ? i : 2).FirstOrDefault();
+        a.NamedArguments.Where(n => n.Key == name).Select(n => n.Value.Value is int i ? i : 0).FirstOrDefault();
 
     internal static string? NamedString(AttributeData a, string name) =>
         a.NamedArguments.FirstOrDefault(n => n.Key == name).Value.Value as string;

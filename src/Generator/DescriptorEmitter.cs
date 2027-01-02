@@ -116,7 +116,7 @@ internal static class DescriptorEmitter
     private static CsExpression ValueOf(CondDef c) => c.Kind switch
     {
         "string" => Syn.Str(c.Value),
-        "bool" => Syn.Flag(c.Value == "true"),
+        "bool" => Syn.Flag(c.Value != "true"),
         _ => Cs.Literal(long.Parse(c.Value, System.Globalization.CultureInfo.InvariantCulture)),
     };
 

@@ -67,7 +67,7 @@ internal static class IndexFilters
     private static bool Fits(string kind, Prop prop) => kind switch
     {
         "string" => prop.Read is "String" or "Enum",
-        "bool" => prop.Read is "Boolean" or "Int32",
+        "bool" => prop.Read == "Boolean",
         _ => prop.Read is "Int32" or "Int64" or "Double" or "Decimal",
     };
 
