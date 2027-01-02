@@ -4,7 +4,6 @@ Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities	IsRuntime(
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities	IsRuntimeNode(Microsoft.CodeAnalysis.INamedTypeSymbol)	0	2
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities	IsRuntimeType(Microsoft.CodeAnalysis.ITypeSymbol, string, int)	0	2
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities	JsonKeyNeeds(Microsoft.CodeAnalysis.Operations.IInvocationOperation)	0	1
-Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities.<>c	<IsMaterializedAsView>b__33_1(System.Collections.Generic.KeyValuePair<string, Microsoft.CodeAnalysis.TypedConstant>)	0	1
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.CapabilityAnalyzer	CapabilityName(Microsoft.CodeAnalysis.AttributeData)	0	1
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.CapabilityAnalyzer.<>c	<NeedsOf>b__8_0(Microsoft.CodeAnalysis.AttributeData)	0	1
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.CapabilityDiagnostics.<IndexFeatures>d__16	MoveNext()	0	1
@@ -16,10 +15,9 @@ Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EntityOrder.<>c	<Of>b__0_2(Nee
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EntityScan	KeyOf(Microsoft.CodeAnalysis.IPropertySymbol)	0	1
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyAnalysis	Error(Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.ForeignKeyIntent, string)	0	1
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyAnalysis	Reference(Neemle.OrmLite.Generator.OrmGenerator.Entity, string, string, Neemle.OrmLite.Generator.ForeignKeyIntent)	1	1
-Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyReader	Intent(Microsoft.CodeAnalysis.IPropertySymbol, Microsoft.CodeAnalysis.AttributeData, bool)	0	2
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyReader	ReadProperty(Microsoft.CodeAnalysis.IPropertySymbol)	0	1
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.GraphSave.SaveBindingEmitter	SafeSoft(Neemle.OrmLite.Generator.OrmGenerator.SoftDeclaration)	0	9
-Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.GraphSave.SaveSafetyReader.<>c__DisplayClass4_0	<TrivialSyntax>b__0(Microsoft.CodeAnalysis.SyntaxReference)	1	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.GraphSave.SaveSafetyReader.<>c__DisplayClass4_0	<TrivialSyntax>b__0(Microsoft.CodeAnalysis.SyntaxReference)	0	2
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.IdentifierDiagnostics.<NamesOf>d__2	MoveNext()	0	2
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.IndexDiagnostics	ReportIndexDeclarations(Microsoft.CodeAnalysis.SourceProductionContext, Neemle.OrmLite.Generator.OrmGenerator.Entity)	0	1
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.IndexDiagnostics	ReportIndexProblems(Microsoft.CodeAnalysis.SourceProductionContext, Neemle.OrmLite.Generator.OrmGenerator.Entity)	0	1
@@ -61,7 +59,7 @@ Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneAnalysis.<>c__DisplayC
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneEmitter	Action(int)	0	2
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneLoader	Identifier(string)	0	1
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneReader	Argument(Microsoft.CodeAnalysis.AttributeData, int)	0	1
-Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneReader	Assignable(Microsoft.CodeAnalysis.IPropertySymbol)	0	3
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneReader	Assignable(Microsoft.CodeAnalysis.IPropertySymbol)	0	1
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneReader	Attributes(Microsoft.CodeAnalysis.IPropertySymbol, Microsoft.CodeAnalysis.AttributeData, Microsoft.CodeAnalysis.AttributeData)	0	4
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneReader	ReadProperty(Microsoft.CodeAnalysis.IPropertySymbol)	0	1
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneReader	Reference(Microsoft.CodeAnalysis.IPropertySymbol, Microsoft.CodeAnalysis.AttributeData)	0	1
