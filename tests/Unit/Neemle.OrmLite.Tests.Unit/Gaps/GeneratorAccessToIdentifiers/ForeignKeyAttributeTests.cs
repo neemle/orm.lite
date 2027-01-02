@@ -47,15 +47,15 @@ public sealed class ForeignKeyAttributeTests
         Refuses(with, [Invalid(Slice.Nowhere, "derived", "Loose", "UnknownRelation")]);
     }
 
+    // An attribute the compiler cannot bind hands over no arguments at all, so its name is the first thing missing.
     [Theory(DisplayName = "a null name or an attribute that does not bind is refused on a reference")]
-    [InlineData("ForeignKey(null!, ReferentialAction.Restrict)", null, "InvalidName")]
-    [InlineData("ForeignKey(\"fk_short\")", "CS7036", "InvalidName")]
-    [InlineData("ForeignKey(\"fk_broken\", Nothing)", "CS0103", "InvalidDeleteAction")]
-    public void A_broken_reference_attribute_is_refused(string attribute, string? error, string reason) =>
-        OneBrokenChange(
-            Reference, [Key("ExtraOrm", "fk_extras_other", "other_id", "parents", "Restrict")], ReferenceAttribute,
-            attribute, error,
-            source => [Invalid(Slice.At(source, "[", attribute), "extras", "Other", reason)]);
+    [InlineData("ForeignKey(null!, ReferentialAction.Restrict)", null)]
+    [InlineData("ForeignKey(\"fk_short\")", "CS7036")]
+    [InlineData("ForeignKey(\"fk_broken\", Nothing)", "CS0103")]
+    public void A_broken_reference_attribute_is_refused(string attribute, string? error) => OneBrokenChange(
+        Reference, [Key("ExtraOrm", "fk_extras_other", "other_id", "parents", "Restrict")], ReferenceAttribute,
+        attribute, error,
+        source => [Invalid(Slice.At(source, "[", attribute), "extras", "Other", "InvalidName")]);
 
     [Theory(DisplayName = "a null name or an attribute that does not bind is refused on a link")]
     [InlineData("LinkForeignKey(LinkForeignKeyEnd.Source, null!, ReferentialAction.Cascade)", null)]
