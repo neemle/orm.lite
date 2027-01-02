@@ -32,7 +32,7 @@ internal static class OneToOneReader
 
     private static bool Assignable(IPropertySymbol property) =>
         property.Type.IsReferenceType && IsNullable(property) && !property.IsStatic && !property.IsIndexer
-        && property.GetMethod?.DeclaredAccessibility == Accessibility.Public
+        && property.GetMethod is not null
         && property.SetMethod is { DeclaredAccessibility: Accessibility.Public, IsInitOnly: false };
 
     private static bool Attributes(IPropertySymbol property, AttributeData? owner, AttributeData? inverse) =>
@@ -46,7 +46,7 @@ internal static class OneToOneReader
 
     private static string Argument(AttributeData? data, int index) =>
         data is not null && data.ConstructorArguments.Length > index
-            ? data.ConstructorArguments[index].Value as string ?? "x" : "";
+            ? data.ConstructorArguments[index].Value as string ?? "" : "";
 
     internal static void Visit(EntityScan scan, IPropertySymbol property)
     {

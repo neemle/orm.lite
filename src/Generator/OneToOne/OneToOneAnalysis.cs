@@ -18,7 +18,7 @@ internal sealed class OneToOneAnalysis
     private readonly ImmutableArray<Entity> _entities;
     private readonly ProviderSet _providers;
     private readonly List<OneToOneModel> _models = new();
-    private readonly HashSet<string> _unique = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _unique = new(StringComparer.Ordinal);
     private readonly HashSet<string> _inverse = new(StringComparer.Ordinal);
 
     internal OneToOneAnalysis(Action<Diagnostic> report, ImmutableArray<Entity> entities, ProviderSet providers)
@@ -103,7 +103,7 @@ internal sealed class OneToOneAnalysis
 
     private bool Names(Entity owner, OneToOneIntent intent)
     {
-        if (!_unique.Add(intent.UniqueName)
+        if (!ForeignKeyAnalysis.ValidName(intent.UniqueName) || !_unique.Add(intent.UniqueName)
             || _entities.SelectMany(e => e.Indexes).Any(i => string.Equals(i.Name, intent.UniqueName,
                 StringComparison.OrdinalIgnoreCase))
             || _entities.SelectMany(e => e.ForeignKeyIntents).Any(k => string.Equals(k.Name, intent.UniqueName,

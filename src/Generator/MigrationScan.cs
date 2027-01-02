@@ -70,8 +70,7 @@ internal sealed record MigrationScan(
         var up = type.GetMembers("Up").OfType<IMethodSymbol>().FirstOrDefault(m =>
             m.IsOverride && m.Parameters.Length == 1
             && m.Parameters[0].Type.ToDisplayString() == "Neemle.OrmLite.MigrationBuilder");
-        if (up?.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is not MethodDeclarationSyntax method
-            || method.ParameterList.Parameters.Count != 1)
+        if (up?.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is not MethodDeclarationSyntax method)
             return null;
         return method;
     }

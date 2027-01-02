@@ -11,7 +11,8 @@ internal static class PolicyCode
     internal const string Task = "global::System.Threading.Tasks.Task";
     internal const string Token = "global::System.Threading.CancellationToken";
     internal const string Options = Runtime + "RelationReadOptions options, " + Token + " ct = default";
-    internal static string Identifier(string value) => SyntaxFacts.GetContextualKeywordKind(value) != SyntaxKind.None ? "@" + value : value;
+    internal static string Identifier(string value) => SyntaxFacts.GetKeywordKind(value) != SyntaxKind.None
+        || SyntaxFacts.GetContextualKeywordKind(value) != SyntaxKind.None ? "@" + value : value;
     internal static CsExpression Property(string name) => Cs.Id("e").Dot(Identifier(name));
 
     internal static CsMethod Method(
