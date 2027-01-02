@@ -126,7 +126,7 @@ internal sealed partial class SqliteMigrationUnit
         var key = MarkerKey(SqliteDataLiterals.IndexKind, node.LiveIndex);
         if (!node.Revert)
         {
-            var live = new CreateIndex(node.LiveIndex, node.Table, node.KeyTerms, true, new Where([new IsNull(new ColumnRef(node.SoftColumn))]));
+            var live = new CreateIndex(node.LiveIndex, node.Table, node.KeyTerms, true, new Where([new IsNotNull(new ColumnRef(node.SoftColumn))]));
             var origin = (await catalog.RowsAsync(new SqlitePragma("index_list", node.Table), ct))
                 .Where(r => Same((string)r[1]!, node.TotalIndex)).Select(r => (string)r[3]!).FirstOrDefault();
             if (origin is null) return [Compile(live)];

@@ -238,8 +238,7 @@ internal sealed partial class SqliteMigrationUnit(
             foreach (var key in await catalog.RowsAsync(new SqlitePragma("foreign_key_list", table.Name), ct))
             {
                 var own = Same(table.Name, node.Table) && Same((string)key[3]!, node.Column);
-                var referenced = Same((string)key[2]!, node.Table) && key[4] is string target && Same(target, node.Column);
-                if (own || referenced) throw Bound(node, SqliteDataLiterals.BoundForeignKey);
+                if (own) throw Bound(node, SqliteDataLiterals.BoundForeignKey);
             }
     }
 
