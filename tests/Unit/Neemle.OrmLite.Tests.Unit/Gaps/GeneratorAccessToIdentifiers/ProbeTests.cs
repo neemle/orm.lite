@@ -140,4 +140,43 @@ public sealed class ProbeTests
 
         Assert.True(run.Declares("ExtraOrm"));
     }
+
+    [Fact]
+    public void P7_an_inverse_declaration_with_an_unmanaged_child_is_refused_once()
+    {
+        var run = Slice.Generate(Slice.Usings + """
+            [Table("owners")] public class Owner
+            {
+                public System.Guid Id { get; set; }
+                [ForeignKey("fk_owned_owner", ReferentialAction.Cascade)]
+                public System.Collections.Generic.List<Owned> Items { get; set; } = new();
+            }
+            [Table("owned", Managed = false)] public class Owned
+            {
+                public System.Guid Id { get; set; }
+                public System.Guid OwnerId { get; set; }
+            }
+            """);
+
+        Slice.InOrder(
+            ["Foreign key on 'owners.Items': UnmanagedEndpoint. The generated schema baseline is withheld."],
+            run.Diagnostics.Select(f => f.Split(" | ")[3]));
+    }
+
+    [Fact]
+    public void P8_a_link_to_a_target_with_no_key_is_refused()
+    {
+        var run = Slice.Generate(Slice.Usings + """
+            [Table("posts")] public class Post
+            {
+                public System.Guid Id { get; set; }
+                [ManyToMany("post_tags", "post_id", "tag_id")]
+                public System.Collections.Generic.List<TagItem> Tags { get; set; } = new();
+            }
+            [Table("tags")] public class TagItem { public System.Guid Code { get; set; } }
+            """);
+
+        Slice.InOrder(["ORMLITE026"], run.Diagnostics.Select(f => f.Split(" | ")[1]));
+        Slice.InOrder([], run.Calls("Link"));
+    }
 }
