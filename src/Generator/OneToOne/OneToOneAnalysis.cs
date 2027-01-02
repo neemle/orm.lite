@@ -61,7 +61,7 @@ internal sealed class OneToOneAnalysis
     private bool Inverse(Entity owner, Entity target, OneToOneIntent intent)
     {
         var inverse = target.OneToOneIntents.FirstOrDefault(i => i.Navigation == intent.Inverse);
-        if (inverse is null || inverse.Owner || inverse.UniqueName.Length != 0
+        if (inverse is null || inverse.Owner
             || inverse.Target != owner.Full || inverse.ForeignKey != intent.Navigation)
         { Error(owner, intent, "InvalidInverse"); return false; }
         if (!inverse.Assignable) { Error(owner, intent, "InvalidNullability"); return false; }
@@ -75,7 +75,7 @@ internal sealed class OneToOneAnalysis
         if (primary is null || Key(owner) is null) { Error(owner, intent, "UnsupportedKey"); return null; }
         if (local is null) { Error(owner, intent, "UnmappedForeignKey"); return null; }
         if (ForeignKeyAnalysis.Shape(local) != ForeignKeyAnalysis.Shape(primary))
-        { Error(owner, intent, "OtherKey"); return null; }
+        { Error(owner, intent, "IncompatibleKey"); return null; }
         return (local, primary);
     }
 
@@ -96,7 +96,7 @@ internal sealed class OneToOneAnalysis
     private ForeignKeyIntent? Constraint(Entity owner, OneToOneIntent intent)
     {
         var keys = owner.ForeignKeyIntents.Where(i => i.Navigation == intent.Navigation && i.End is null).ToArray();
-        if (keys.Length == 1) return keys[0];
+        if (keys.Length == 1 && intent.UniqueName.Length != 0) return keys[0];
         Error(owner, intent, "MissingConstraintIntent");
         return null;
     }

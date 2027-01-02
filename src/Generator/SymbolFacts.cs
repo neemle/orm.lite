@@ -186,7 +186,7 @@ internal static class SymbolFacts
     }
 
     internal static bool IsNullable(IPropertySymbol m) =>
-        m.NullableAnnotation == NullableAnnotation.Annotated || m.Type is IArrayTypeSymbol
+        m.NullableAnnotation == NullableAnnotation.Annotated
         || (m.Type is INamedTypeSymbol nt && nt.ConstructedFrom.SpecialType == SpecialType.System_Nullable_T);
 
     internal static IEnumerable<INamedTypeSymbol> EnclosingTypes(INamedTypeSymbol s)
