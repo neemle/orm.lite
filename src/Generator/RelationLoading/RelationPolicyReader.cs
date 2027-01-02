@@ -42,12 +42,12 @@ internal static class RelationPolicyReader
         List<PolicyIssue> issues)
     {
         var attributes = type.GetAttributes().Where(a => Is(a, LimitsAttribute)).ToArray();
-        if (attributes.Length == 0 && declarations.All(p => p.Mode == 0)) return [];
+        if (attributes.Length == 0 && declarations.Count == 0) return [];
         var values = attributes.Length == 1 ? attributes[0].NamedArguments.ToDictionary(p => p.Key, p => p.Value.Value)
             : new Dictionary<string, object?>();
         var limits = Dimensions.Select(name => values.TryGetValue(name, out var value) && value is int count
             ? count : 0).ToImmutableArray();
-        if (attributes.Length != 1 || limits.Any(value => value < 0))
+        if (attributes.Length != 1 || limits.Any(value => value <= 0))
             issues.Add(new PolicyIssue(type.Name, "all six positive named load limits are required", LocationOf(type)));
         return limits;
     }

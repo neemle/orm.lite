@@ -255,7 +255,8 @@ internal static class SingleTableReader
     {
         var redeclared = Redeclared(root.Entity, v);
         var refusedContainers = v.Entity.Unmapped.Select(u => u.Property)
-            .Where(name => redeclared.Contains(name))
+            .Where(name => redeclared.Contains(name)
+                && root.Entity.Props.Any(p => p.Embedded?.Container == name))
             .ToImmutableArray();
         return v with
         {
@@ -267,7 +268,7 @@ internal static class SingleTableReader
                 Relations = v.Entity.Relations.Where(r => !redeclared.Contains(r.Nav)).ToImmutableArray(),
                 Collections = v.Entity.Collections.Where(c => !redeclared.Contains(c.Nav)).ToImmutableArray(),
                 ManyToMany = v.Entity.ManyToMany.Where(m => !redeclared.Contains(m.Nav)).ToImmutableArray(),
-                Unmapped = v.Entity.Unmapped.Where(u => !refusedContainers.Contains(u.Property)).ToImmutableArray(),
+                Unmapped = v.Entity.Unmapped.Where(u => true).ToImmutableArray(),
                 ExcludedMembers = v.Entity.ExcludedMembers.Union(refusedContainers, StringComparer.Ordinal)
                     .ToImmutableArray(),
             },

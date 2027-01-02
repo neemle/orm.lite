@@ -20,7 +20,7 @@ internal static class IndexInputs
     {
         if (attribute.ConstructorArguments.Length == 0) return [];
         var argument = attribute.ConstructorArguments[0];
-        if (argument.Kind != TypedConstantKind.Array) return [];
+        if (argument.Kind != TypedConstantKind.Array || argument.IsNull) return [];
         return argument.Values.Select(v => v.Value as string ?? "").ToList();
     }
 

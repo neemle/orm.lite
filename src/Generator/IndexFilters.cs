@@ -59,7 +59,7 @@ internal static class IndexFilters
             return null;
         }
         var value = kind == "string"
-            ? literal.Substring(1, literal.Length - 2).Replace("''", "''")
+            ? literal.Substring(1, literal.Length - 2).Replace("''", "'")
             : literal.ToLowerInvariant();
         return new CondDef(prop.Column, OperatorName(m.Groups["op"].Value), kind, value);
     }
@@ -67,7 +67,7 @@ internal static class IndexFilters
     private static bool Fits(string kind, Prop prop) => kind switch
     {
         "string" => prop.Read is "String" or "Enum",
-        "bool" => prop.Read == "Boolean",
+        "bool" => prop.Read is "Boolean" or "Int32",
         _ => prop.Read is "Int32" or "Int64" or "Double" or "Decimal",
     };
 

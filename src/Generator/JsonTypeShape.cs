@@ -17,13 +17,13 @@ internal sealed record JsonTypeShape(string Name, EquatableArray<JsonTypeShape> 
         INamedTypeSymbol { ConstructedFrom.SpecialType: SpecialType.System_Nullable_T } nullable =>
             Of(nullable.TypeArguments[0]) with { NullableValue = true },
         INamedTypeSymbol named => new JsonTypeShape(NameOf(named), [.. named.TypeArguments.Select(Of)], 0, false),
-        _ => new JsonTypeShape(type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), [], 0, false),
+        _ => new JsonTypeShape("object", [], 0, false),
     };
 
     private static string NameOf(INamedTypeSymbol named)
     {
         if (named.SpecialType != SpecialType.None) return named.ToDisplayString();
-        var space = named.ContainingNamespace is { IsGlobalNamespace: false } ns ? ns.ToDisplayString() + "." : "Fixture.";
+        var space = named.ContainingNamespace is { IsGlobalNamespace: false } ns ? ns.ToDisplayString() + "." : "";
         return SymbolFacts.GlobalPrefix + space + string.Join(".", SymbolFacts.EnclosingTypes(named).Reverse().Select(t => t.Name));
     }
 

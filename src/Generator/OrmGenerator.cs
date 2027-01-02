@@ -46,7 +46,7 @@ public sealed class OrmGenerator : IIncrementalGenerator
         IncrementalGeneratorInitializationContext context, bool reportIssues)
     {
         var defaultTenant = context.AnalyzerConfigOptionsProvider.Select(static (p, _) =>
-            p.GlobalOptions.TryGetValue(DefaultTenantProperty, out var value) ? (value ?? "ScopeId").Trim() : "");
+            p.GlobalOptions.TryGetValue(DefaultTenantProperty, out var value) ? (value ?? "").Trim() : "");
         var historyOption = context.AnalyzerConfigOptionsProvider.Select(static (p, _) =>
             RowHistoryModes.Read(p.GlobalOptions.TryGetValue(RowHistoryModes.Property, out var value) ? value : null))
             .WithTrackingName(RowHistoryModes.OptionStep);

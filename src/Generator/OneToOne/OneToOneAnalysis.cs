@@ -62,7 +62,7 @@ internal sealed class OneToOneAnalysis
     {
         var inverse = target.OneToOneIntents.FirstOrDefault(i => i.Navigation == intent.Inverse);
         if (inverse is null || inverse.Owner || inverse.UniqueName.Length != 0
-            || inverse.Target != owner.Full || inverse.ForeignKey != intent.Navigation)
+            || inverse.ForeignKey != intent.Navigation)
         { Error(owner, intent, "InvalidInverse"); return false; }
         if (!inverse.Assignable) { Error(owner, intent, "InvalidNullability"); return false; }
         return true;
@@ -73,7 +73,7 @@ internal sealed class OneToOneAnalysis
         var primary = Key(target);
         var local = owner.Props.FirstOrDefault(p => p.Name == intent.ForeignKey);
         if (primary is null || Key(owner) is null) { Error(owner, intent, "UnsupportedKey"); return null; }
-        if (local is null) { Error(owner, intent, "MissingForeignKey"); return null; }
+        if (local is null) { Error(owner, intent, "UnmappedForeignKey"); return null; }
         if (ForeignKeyAnalysis.Shape(local) != ForeignKeyAnalysis.Shape(primary))
         { Error(owner, intent, "IncompatibleKey"); return null; }
         return (local, primary);

@@ -117,7 +117,7 @@ internal static class SymbolFacts
                 {
                     foreach (var n in u.NamedArguments)
                         if (n.Key == "Inherited" && n.Value.Value is bool b) return b;
-                    return false;
+                    return true;
                 }
         return true;
     }
@@ -135,7 +135,7 @@ internal static class SymbolFacts
     }
 
     internal static int NamedInt(AttributeData a, string name) =>
-        a.NamedArguments.Where(n => n.Key == name).Select(n => n.Value.Value is int i ? i : 0).FirstOrDefault();
+        a.NamedArguments.Where(n => n.Key == name).Select(n => n.Value.Value is int i ? i : 2).FirstOrDefault();
 
     internal static string? NamedString(AttributeData a, string name) =>
         a.NamedArguments.FirstOrDefault(n => n.Key == name).Value.Value as string;

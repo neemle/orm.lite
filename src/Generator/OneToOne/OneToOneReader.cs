@@ -33,7 +33,7 @@ internal static class OneToOneReader
     private static bool Assignable(IPropertySymbol property) =>
         property.Type.IsReferenceType && IsNullable(property) && !property.IsStatic && !property.IsIndexer
         && property.GetMethod?.DeclaredAccessibility == Accessibility.Public
-        && property.SetMethod is { DeclaredAccessibility: Accessibility.Public };
+        && property.SetMethod is { DeclaredAccessibility: Accessibility.Public, IsInitOnly: false };
 
     private static bool Attributes(IPropertySymbol property, AttributeData? owner, AttributeData? inverse) =>
         !HasAttr(property, Prefix + "NotAColumnAttribute") && !(owner is not null && inverse is not null)

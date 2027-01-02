@@ -30,6 +30,6 @@ internal static class NavigationFacts
     {
         "int" => to is "long" or "double" or "decimal",
         "long" => to is "double" or "decimal",
-        _ => to is "decimal",
+        _ => false,
     };
 }

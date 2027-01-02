@@ -50,7 +50,7 @@ internal static class IndexTerms
         var ok = name.Length > 0;
         if (!ok) problems.Add("the term '" + text + "' names no column");
         var options = ReadModifiers(rest, text, problems);
-        if (!ok || options is not { } read || Resolve(props, name, problems) is not { } prop) return null;
+        if (options is not { } read || Resolve(props, name, problems) is not { } prop) return null;
         return Checked(prop, read with { Lower = wrapped }, problems);
     }
 

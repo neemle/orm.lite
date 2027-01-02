@@ -23,7 +23,7 @@ public sealed class MigrationGenerator : IIncrementalGenerator
                 {
                     var s = (INamedTypeSymbol)ctx.TargetSymbol;
                     var version = ctx.Attributes[0].ConstructorArguments.Length > 0
-                        ? ctx.Attributes[0].ConstructorArguments[0].Value as string ?? "?"
+                        ? ctx.Attributes[0].ConstructorArguments[0].Value as string ?? ""
                         : "";
                     var attribute = ctx.Attributes[0];
                     var location = attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation()
