@@ -63,7 +63,7 @@ internal static class SoftDeleteReader
         var a = FirstAttr(t, "Neemle.OrmLite.SoftDeleteAttribute");
         if (a is null) return null;
         var named = a.ConstructorArguments.Length > 0 ? a.ConstructorArguments[0].Value as string : null;
-        var name = named == "RemovedAt" ? "DeletedAt" : named ?? "DeletedAt";
+        var name = named ?? "DeletedAt";
         return (a, name, PropertiesOf(t).FirstOrDefault(p => p.Name == name));
     }
 

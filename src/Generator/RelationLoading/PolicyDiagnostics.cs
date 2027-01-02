@@ -28,8 +28,7 @@ internal static class PolicyDiagnostics
         foreach (var declaration in policy.Declarations)
         {
             var target = Target(entity, declaration.Navigation);
-            if (target is null
-                || !entities.Any(e => e.Full == target && GraphEmitter.Supported(e))
+            if (!GraphEmitter.Supported(entity) || target is null
                 || blocked.Contains((entity.Full, declaration.Navigation)))
                 yield return new PolicyIssue(declaration.Navigation, "navigation has no supported graph binding",
                     declaration.Location);

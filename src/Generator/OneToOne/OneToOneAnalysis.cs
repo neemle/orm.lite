@@ -125,7 +125,7 @@ internal sealed class OneToOneAnalysis
 
     private static bool Supported(Entity e) => e.Managed && !e.IsView && !OrmGenerator.Dropped(e);
     private static Prop? Key(Entity e) => e.Props.Count(p => p.IsKey) == 1
-        && e.LostKeys.IsEmpty ? e.Props.FirstOrDefault(p => p.IsKey && !p.Nullable) : null;
+        && e.LostKeys.IsEmpty ? e.Props.FirstOrDefault(p => p.IsKey && p.Type != "Json") : null;
 
     private void Error(Entity owner, OneToOneIntent intent, string reason)
     {

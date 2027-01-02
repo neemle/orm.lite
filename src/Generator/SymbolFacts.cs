@@ -144,7 +144,7 @@ internal static class SymbolFacts
     {
         var a = FirstAttr(s, "Neemle.OrmLite.NumericAttribute");
         if (a is not { ConstructorArguments.Length: 2 }) return (0, 0);
-        return (a.ConstructorArguments[0].Value is int p ? p : 18, a.ConstructorArguments[1].Value is int q ? q : 4);
+        return (a.ConstructorArguments[0].Value is int p ? p : 0, a.ConstructorArguments[1].Value is int q ? q : 0);
     }
 
     internal static string? AttrArg(ISymbol s, string name)
@@ -186,8 +186,7 @@ internal static class SymbolFacts
     }
 
     internal static bool IsNullable(IPropertySymbol m) =>
-        m.NullableAnnotation == NullableAnnotation.Annotated
-        || (m.Type is INamedTypeSymbol nt && nt.ConstructedFrom.SpecialType == SpecialType.System_Nullable_T);
+        m.NullableAnnotation == NullableAnnotation.Annotated;
 
     internal static IEnumerable<INamedTypeSymbol> EnclosingTypes(INamedTypeSymbol s)
     {

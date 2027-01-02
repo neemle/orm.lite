@@ -47,7 +47,7 @@ internal sealed record MigrationScan(
 
     private static readonly HashSet<string> Helpers = new(StringComparer.Ordinal)
     {
-        "ForeignKeyActionDdl", "LiveOnlyConversionDdl", "SoftDeleteColumnDdl",
+        "ForeignKeyActionDdl", "SoftDeleteColumnDdl",
     };
 
     internal static readonly MigrationScan OpaqueScan = new([], [], 0, true);
@@ -68,7 +68,8 @@ internal sealed record MigrationScan(
     private static MethodDeclarationSyntax? UpMethod(INamedTypeSymbol type)
     {
         var up = type.GetMembers("Up").OfType<IMethodSymbol>().FirstOrDefault(m =>
-            m.IsOverride && m.Parameters.Length == 1);
+            m.IsOverride && m.Parameters.Length == 1
+            && m.Parameters[0].Type.ToDisplayString() == "Neemle.OrmLite.MigrationBuilder");
         if (up?.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is not MethodDeclarationSyntax method
             || method.ParameterList.Parameters.Count != 1)
             return null;
