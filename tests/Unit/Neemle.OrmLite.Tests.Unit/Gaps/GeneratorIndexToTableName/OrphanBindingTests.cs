@@ -100,4 +100,15 @@ public sealed class OrphanBindingTests
         run.Reports();
         Registers(run);
     }
+
+    [Fact]
+    public void A_column_with_accessors_and_an_expression_body_leaves_the_class_unbound()
+    {
+        var run = IndexRun.Generate(
+            Lot("public class StockLot { public Guid Id { get; set; } public string LotCode { get; set; } => \"\"; }"),
+            "CS8057");
+
+        run.Reports();
+        Registers(run);
+    }
 }

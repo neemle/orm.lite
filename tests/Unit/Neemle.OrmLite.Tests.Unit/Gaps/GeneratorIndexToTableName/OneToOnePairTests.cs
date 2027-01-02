@@ -410,12 +410,43 @@ public sealed class OneToOnePairTests
         Accepts(run, Paired());
     }
 
-    private static IndexOutcome Limited(string source, string limit)
+    private static IndexOutcome Limited(string source, string limit, string providers = "postgres")
     {
         var levels = string.Join("\n", Enum.GetValues<Capability>().Select(c => c + "=Native")) + "\n" + limit;
         return IndexRun.Generate(
             IndexRun.Compilation(source), [new ManifestText("/assets/ormlite.capabilities.postgres.txt", levels)],
-            IndexRun.Options(("OrmLiteProviders", "postgres")));
+            IndexRun.Options(("OrmLiteProviders", providers)));
+    }
+
+    private static string NoManifest(string provider) => IndexRun.Warning(
+        IndexRun.Nowhere, "ORMLITE019",
+        "Provider '" + provider + "' is named in OrmLiteProviders but no ormlite.capabilities." + provider
+        + ".txt file was supplied as an additional file, so no declaration is checked against it");
+
+    [Fact]
+    public void A_provider_without_a_manifest_sets_no_limit()
+    {
+        var run = Limited(
+            Source(Owner(Navigation.Replace("ux_owner_badge", "ux_owner_badge_limit2") + Key), Badge(Inverse)),
+            "MaxIdentifierBytes=20", "sqlite");
+
+        run.Reports(NoManifest("sqlite"));
+        IndexRun.InOrder(
+            [IndexRun.Flat(Paired(unique: "ux_owner_badge_limit2"))], run.Calls("OneToOne").Select(IndexRun.Flat));
+    }
+
+    [Fact]
+    public void A_provider_without_a_manifest_does_not_lift_the_limit_of_another()
+    {
+        var source = Source(
+            Owner(Navigation.Replace("ux_owner_badge", "ux_owner_badge_limit2") + Key), Badge(Inverse));
+
+        var run = Limited(source, "MaxIdentifierBytes=20", "sqlite;postgres");
+
+        Withholds(run,
+            NoManifest("sqlite"),
+            BadgeRefused(source, "ConflictingConstraint: identifier exceeds provider byte limit"),
+            OwnerRefused(source, "InvalidInverse"));
     }
 
     [Theory]

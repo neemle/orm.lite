@@ -148,6 +148,23 @@ public sealed class MigrationDeclarationTests
         Lists(run);
     }
 
+    // The compiler already refuses the argument (CS0182), so the generator's own report of it is allowed and not asked.
+    [Fact]
+    public void A_mode_that_is_no_constant_leaves_the_migration_out()
+    {
+        const string attribute = "Migration(\"1\", M.Chosen)";
+        var source = Head + "[" + attribute + "] public class M : Migration { "
+            + "public static Reversibility Chosen = Reversibility.Reversible; "
+            + "public override void Up(MigrationBuilder b) { } }";
+
+        var run = IndexRun.Generate(source, "CS0182");
+
+        Lists(run);
+        var others = run.Diagnostics.ToList();
+        others.Remove(Unnamed(source, attribute, "1", "null"));
+        Assert.Empty(others);
+    }
+
     [Fact]
     public void An_irreversible_migration_with_a_down_is_reported_and_listed_with_it()
     {

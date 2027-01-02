@@ -48,6 +48,8 @@ public sealed class MemberAttributeTests
     [InlineData("[Numeric(scale: 4, precision: 18)] public decimal StockRank { get; set; }", "Decimal", false,
         ", 18, 4")]
     [InlineData("public decimal StockRank { get; set; }", "Decimal", false, "")]
+    [InlineData("\n#nullable disable\npublic System.Nullable<int> StockRank { get; set; }\n#nullable restore\n",
+        "Int32", true, "")]
     public void A_column_takes_the_nullability_and_the_shape_of_its_property(
         string member, string type, bool nullable, string shape)
     {
@@ -85,6 +87,30 @@ public sealed class MemberAttributeTests
 
     [Fact]
     public void A_nulls_argument_that_is_no_value_reads_as_unset() => Indexes("Nulls = null", Plain(false), "CS0037");
+
+    [Fact]
+    public void A_flag_that_is_no_constant_is_not_set()
+    {
+        var run = IndexRun.Generate(
+            Item("public static bool Chosen = true; [Index(Unique = Chosen)] public string ItemCode { get; set; } = \"\";"),
+            "CS0182");
+
+        run.Reports();
+        Columns(run, IdProperty, Property("ItemCode", "item_code", "Text", false), Plain(false));
+    }
+
+    [Theory]
+    [InlineData("Digits, 2", "")]
+    [InlineData("12, Digits", ", 12, 0")]
+    public void A_numeric_part_that_is_no_constant_reads_as_zero(string arguments, string shape)
+    {
+        var run = IndexRun.Generate(
+            Item("public static int Digits = 6; [Numeric(" + arguments + ")] public decimal StockRank { get; set; }"),
+            "CS0182");
+
+        run.Reports();
+        Columns(run, IdProperty, Property("StockRank", "stock_rank", "Decimal", false, shape));
+    }
 
     [Fact]
     public void A_nulls_argument_places_the_nulls() =>

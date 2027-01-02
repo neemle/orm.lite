@@ -125,6 +125,16 @@ public sealed class MigrationAuditTests
     }
 
     [Fact]
+    public void An_up_that_takes_more_than_the_builder_is_not_audited()
+    {
+        var run = IndexRun.Generate(
+            Source("Reversible", "public override void Up(MigrationBuilder b, __arglist) { b.DropTable(\"t\"); }"),
+            "CS0115", "CS0534");
+
+        run.Reports();
+    }
+
+    [Fact]
     public void An_inherited_up_of_invertible_operations_agrees_with_a_reversible_declaration()
     {
         var source = "using Neemle.OrmLite;\nusing Neemle.OrmLite.Nodes;\nnamespace Fixture;\n"
