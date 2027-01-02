@@ -1319,51 +1319,6 @@ Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonModel	Write(Neemle.OrmLite
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonModel	WriteString(string, System.Text.StringBuilder)	14	8
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMetadataResources	Failure(System.Exception, System.Collections.Generic.IReadOnlyList<System.Exception>, System.Threading.CancellationToken)	11	14
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMetadataResources.<FinishAsync>d__2	MoveNext()	2	2
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationPlanner	Check(Neemle.OrmLite.Nodes.Node)	1	5
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit	Bound(Neemle.OrmLite.Nodes.DropColumn, string)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit	ColumnOf(Neemle.OrmLite.Nodes.Node)	6	4
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit	DecimalTermColumn(Neemle.OrmLite.Nodes.Node)	7	16
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit	PlanCreateView(Neemle.OrmLite.Nodes.CreateView)	5	2
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit	RequireEnforcementOff(string)	3	1
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit	SoftColumnKey(string)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit	get_Owner()	0	1
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<LiveOnlyIndexAsync>b__14_0(string)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<LiveOnlyIndexAsync>b__14_2(object[])	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<ReconcileAsync>b__72_1(Neemle.OrmLite.Sqlite.TableColumn)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<RefuseCollisionAsync>b__76_0(Neemle.OrmLite.Nodes.ColumnRef)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<RefuseCollisionAsync>b__76_2(object[])	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<RefuseConstraintBoundAsync>b__33_1(Neemle.OrmLite.Sqlite.SchemaObject)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<RefuseDecimalTermAsync>b__74_0(Neemle.OrmLite.Sqlite.TableDefinition)	1	4
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<RefuseDecimalTermAsync>b__74_1(Neemle.OrmLite.Sqlite.TableDefinition)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<RefuseDecimalTermAsync>b__74_2(Neemle.OrmLite.Sqlite.SqlToken)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass10_0	<RefuseAmbiguousAsync>b__0(Neemle.OrmLite.Sqlite.SchemaObject)	0	1
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass12_0	<SoftDeleteColumnAsync>b__0(Neemle.OrmLite.Sqlite.TableColumn)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass14_0	<LiveOnlyIndexAsync>b__1(object[])	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass32_0	<DropColumnAsync>b__0(Neemle.OrmLite.Sqlite.TableColumn)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass32_1	<DropColumnAsync>b__1(Neemle.OrmLite.Sqlite.SchemaObject)	1	2
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass33_0	<RefuseConstraintBoundAsync>b__0(object[])	1	2
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass72_0	<ReconcileAsync>b__0(Neemle.OrmLite.Nodes.ColumnRef)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass72_0	<ReconcileAsync>b__3(Neemle.OrmLite.Sqlite.SchemaObject)	1	2
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass72_1	<ReconcileAsync>b__2(string)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass76_0	<RefuseCollisionAsync>b__1(string)	1	2
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<AddColumnAsync>d__31	MoveNext()	0	1
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<CreateIndexAsync>d__73	MoveNext()	3	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<DisposeAsync>d__22	MoveNext()	2	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<DropColumnAsync>d__32	MoveNext()	14	8
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<DropTableAsync>d__35	MoveNext()	4	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<DropViewAsync>d__38	MoveNext()	4	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<LiveOnlyIndexAsync>d__14	MoveNext()	20	14
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<PlanValidatedAsync>d__28	MoveNext()	5	9
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<RebuildAsync>d__65	MoveNext()	2	1
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<ReconcileAsync>d__71	MoveNext()	4	2
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<ReconcileAsync>d__72	MoveNext()	12	8
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<RefuseAmbiguousAsync>d__10	MoveNext()	0	1
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<RefuseCollisionAsync>d__76	MoveNext()	10	16
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<RefuseConstraintBoundAsync>d__33	MoveNext()	13	22
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<RefuseDecimalTermAsync>d__74	MoveNext()	10	12
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<RenameTableAsync>d__51	MoveNext()	0	2
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<SoftDeleteColumnAsync>d__12	MoveNext()	20	6
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<VerifyAsync>d__23	MoveNext()	7	4
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteNode	Accept(Neemle.OrmLite.Nodes.INodeVisitor)	1	1
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog	.ctor(Neemle.OrmLite.Sqlite.SqliteProvider, Neemle.OrmLite.OrphanGuardSession)	1	0
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog	ReadColumn(Neemle.OrmLite.EntityDescriptor, System.Data.Common.DbDataReader)	3	4
@@ -1425,7 +1380,6 @@ Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProviderFactory	Register()	1	0
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProviderFactory	Unpooled(string)	1	0
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProviderFactory	get_AdmissionPerDatabase()	1	0
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProviderFactory.<InitializeAsync>d__9	MoveNext()	8	2
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteRebuildObjects.<>c__DisplayClass17_0	<Depends>b__0(string)	0	1
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaAdmission.<>c	<ValidateAsync>b__0_1(object[])	1	2
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaAdmission.<>c	<ValidateAsync>b__0_2(object[])	1	2
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaAdmission.<>c__DisplayClass0_0	<ValidateAsync>b__3(object[])	3	2
