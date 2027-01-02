@@ -24,7 +24,7 @@ internal sealed record JsonTypeShape(string Name, EquatableArray<JsonTypeShape> 
     {
         if (named.SpecialType != SpecialType.None) return named.ToDisplayString();
         var space = named.ContainingNamespace is { IsGlobalNamespace: false } ns ? ns.ToDisplayString() + "." : "";
-        return SymbolFacts.GlobalPrefix + space + string.Join(".", SymbolFacts.EnclosingTypes(named).Reverse().Select(t => t.Name));
+        return SymbolFacts.GlobalPrefix + space + string.Join(".", SymbolFacts.EnclosingTypes(named).Select(t => t.Name));
     }
 
     internal CsType ToCs()

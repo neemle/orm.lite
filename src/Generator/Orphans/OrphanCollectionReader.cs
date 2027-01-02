@@ -26,7 +26,8 @@ internal static class OrphanCollectionReader
     {
         var owner = child.Props.SingleOrDefault(p => p.Name == collection.InverseFk);
         var key = OrmGenerator.FirstKey(parent)!;
-        if (owner is null || owner.IsKey || owner.Cs != key.Cs) return false;
+        if (owner is null) return true;
+        if (owner.IsKey || owner.Cs != key.Cs) return false;
         if (child.Props.Count(p => p.Name == owner.Name || p.Column == owner.Name) != 1) return false;
         var foreign = child.ForeignKeys.Where(f => f.Column == owner.Column).ToArray();
         return foreign.Length == 1 && foreign[0].TargetTable == parent.Table

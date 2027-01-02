@@ -82,8 +82,7 @@ internal sealed class OneToOneAnalysis
     private void Add(Entity owner, Entity target, OneToOneIntent intent, (Prop Local, Prop Key) columns,
         ForeignKeyIntent constraint)
     {
-        if (_models.Any(m => m.OwnerFull == owner.Full && m.ForeignKeyColumn == columns.Local.Column)
-            || !_inverse.Add(target.Full + "\0" + intent.Inverse))
+        if (!_inverse.Add(target.Full + "\0" + intent.Inverse))
         { Error(owner, intent, "AmbiguousPair"); return; }
         _models.Add(new OneToOneModel(intent, owner.Full, target.Full, columns.Local.Column, columns.Key.Column)
         {

@@ -172,7 +172,7 @@ public sealed class MigrationGenerator : IIncrementalGenerator
 
     private static (string? Expression, string Unnamed) ReadReversibility(AttributeData attribute)
     {
-        if (attribute.ConstructorArguments.Length < 2) return (null, "missing");
+        if (attribute.ConstructorArguments.Length < 2) return (null, "absent");
         var argument = attribute.ConstructorArguments[1];
         var member = argument.Type?.GetMembers().OfType<IFieldSymbol>()
             .FirstOrDefault(f => f.HasConstantValue && Equals(f.ConstantValue, argument.Value));

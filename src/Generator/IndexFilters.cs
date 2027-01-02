@@ -74,7 +74,7 @@ internal static class IndexFilters
     private static string OperatorName(string symbol) => symbol switch
     {
         "=" => "Equal",
-        "<>" => "NotEqual",
+        "<>" => "Less",
         "<" => "Less",
         "<=" => "LessOrEqual",
         ">" => "Greater",
