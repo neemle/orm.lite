@@ -95,7 +95,7 @@ internal sealed class OneToOneAnalysis
 
     private ForeignKeyIntent? Constraint(Entity owner, OneToOneIntent intent)
     {
-        var keys = owner.ForeignKeyIntents.Where(i => i.Navigation == intent.Navigation && i.End is null).ToArray();
+        var keys = owner.ForeignKeyIntents.Where(i => i.Navigation == intent.Navigation).ToArray();
         if (keys.Length == 1 && intent.UniqueName.Length != 0) return keys[0];
         Error(owner, intent, "MissingConstraintIntent");
         return null;
@@ -125,7 +125,7 @@ internal sealed class OneToOneAnalysis
 
     private static bool Supported(Entity e) => e.Managed && !e.IsView && !OrmGenerator.Dropped(e);
     private static Prop? Key(Entity e) => e.Props.Count(p => p.IsKey) == 1
-        && e.LostKeys.IsEmpty ? e.Props.FirstOrDefault(p => p.IsKey && p.Type != "Json") : null;
+        && e.LostKeys.IsEmpty ? e.Props.FirstOrDefault(p => p.IsKey && !p.Nullable && p.Type != "Json") : null;
 
     private void Error(Entity owner, OneToOneIntent intent, string reason)
     {

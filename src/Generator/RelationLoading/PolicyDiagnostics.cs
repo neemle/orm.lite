@@ -29,6 +29,7 @@ internal static class PolicyDiagnostics
         {
             var target = Target(entity, declaration.Navigation);
             if (!GraphEmitter.Supported(entity) || target is null
+                || !entities.Any(e => e.Full == target && GraphEmitter.Supported(e))
                 || blocked.Contains((entity.Full, declaration.Navigation)))
                 yield return new PolicyIssue(declaration.Navigation, "navigation has no supported graph binding",
                     declaration.Location);
@@ -37,6 +38,5 @@ internal static class PolicyDiagnostics
 
     private static string? Target(Entity entity, string navigation) =>
         entity.Relations.FirstOrDefault(r => r.Nav == navigation)?.TargetFull
-        ?? entity.Collections.FirstOrDefault(c => c.Nav == navigation)?.ChildFull
-        ?? entity.ManyToMany.FirstOrDefault(m => m.Nav == navigation)?.OtherFull;
+        ?? entity.Collections.FirstOrDefault(c => c.Nav == navigation)?.ChildFull;
 }

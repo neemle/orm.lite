@@ -47,7 +47,7 @@ internal sealed record MigrationScan(
 
     private static readonly HashSet<string> Helpers = new(StringComparer.Ordinal)
     {
-        "ForeignKeyActionDdl", "SoftDeleteColumnDdl",
+        "ForeignKeyActionDdl", "LiveOnlyConversionDdl", "SoftDeleteColumnDdl",
     };
 
     internal static readonly MigrationScan OpaqueScan = new([], [], 0, true);

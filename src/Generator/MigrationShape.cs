@@ -32,7 +32,7 @@ internal static class MigrationShape
     /// <summary>A class, or a record class (which cannot derive from Migration and is reported).</summary>
     internal static bool IsDeclaration(SyntaxNode node) =>
         node is ClassDeclarationSyntax
-        || (node is RecordDeclarationSyntax && node.RawKind == (int)SyntaxKind.RecordDeclaration);
+        || node is RecordDeclarationSyntax;
 
     internal static void Report(SourceProductionContext spc, ImmutableArray<Mig> migs)
     {

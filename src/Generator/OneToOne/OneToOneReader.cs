@@ -22,7 +22,7 @@ internal static class OneToOneReader
         var inverse = FirstAttr(property, Prefix + "InverseOneToOneAttribute");
         var target = property.Type is INamedTypeSymbol named ? FullNameOf(named) : "";
         return new OneToOneIntent(property.Name, target, Argument(owner ?? inverse, 0), Argument(owner, 1),
-            owner is not null)
+            inverse is null)
         {
             UniqueName = AttrArg(property, Prefix + "OneToOneUniqueAttribute") ?? "",
             Assignable = Assignable(property) && Attributes(property, owner, inverse),
@@ -42,7 +42,7 @@ internal static class OneToOneReader
 
     private static bool Reference(IPropertySymbol property, AttributeData? owner) =>
         owner is null || AttrArg(property, Prefix + "ReferenceAttribute") is not { } reference
-        || reference != Argument(owner, 0);
+        || reference == Argument(owner, 0);
 
     private static string Argument(AttributeData? data, int index) =>
         data is not null && data.ConstructorArguments.Length > index
