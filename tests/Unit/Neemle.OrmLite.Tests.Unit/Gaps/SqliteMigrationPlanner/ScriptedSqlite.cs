@@ -6,11 +6,15 @@ using Neemle.OrmLite.Tests.Unit.Doubles;
 namespace Neemle.OrmLite.Tests.Unit.Gaps.SqliteMigrationPlanner;
 
 // A strict scripted connection for the SQLite migration unit. The script is the exact list of commands, in order. A
-// command that is not the next one, a catalogue read outside the transaction of the plan, a pragma inside it, a token
-// that is not the caller's and a step that was never asked for all fail the test. It knows nothing of SQL.
+// command that is not the next one, a catalogue read outside the open transaction of the plan, a pragma while a
+// transaction is open, a token that is not the caller's, a parameter that is not the expected one by name and value,
+// and a step that was never asked for all fail the test. It knows nothing of SQL.
 internal sealed class ScriptedSqlite : DbConnection
 {
-    private sealed record Step(string Text, bool Reads, object?[][] Rows, DbException? Failure, bool Optional);
+    private sealed record Step(string Text, bool Reads, object?[][] Rows, DbException? Failure, bool Optional)
+    {
+        public (string Name, object? Value)[] Bound { get; init; } = [];
+    }
 
     private readonly Queue<Step> _steps = new();
 
@@ -18,15 +22,22 @@ internal sealed class ScriptedSqlite : DbConnection
 
     private ScriptedTransaction? _transaction;
 
-    public List<string> Sent { get; } = [];
+    private bool _open;
 
-    public List<object?[]> Bound { get; } = [];
+    public List<string> Sent { get; } = [];
 
     public CancellationToken Token { get; set; }
 
     public ScriptedSqlite Read(string text, params object?[][] rows)
     {
         _steps.Enqueue(new Step(text, true, rows, null, false));
+        return this;
+    }
+
+    // A read with one bound parameter.
+    public ScriptedSqlite ReadBound(string text, string name, object? value, params object?[][] rows)
+    {
+        _steps.Enqueue(new Step(text, true, rows, null, false) { Bound = [(name, value)] });
         return this;
     }
 
@@ -84,22 +95,26 @@ internal sealed class ScriptedSqlite : DbConnection
     {
     }
 
-    protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel) =>
-        _transaction = new ScriptedTransaction(this);
+    protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel)
+    {
+        _open = true;
+        return _transaction = new ScriptedTransaction(this);
+    }
 
     protected override DbCommand CreateDbCommand() => new ScriptedCommand(this);
 
-    private Step Next(string text, bool reads, DbTransaction? transaction, CancellationToken token, object?[] values)
+    private Step Next(
+        string text, bool reads, DbTransaction? transaction, CancellationToken token, (string, object?)[] bound)
     {
         Sent.Add(text);
-        Bound.Add(values);
         if (!_steps.TryDequeue(out var step) || step.Text != text || step.Reads != reads)
             Violate($"unexpected {(reads ? "read" : "statement")}: {text} (next in the script: {step?.Text ?? "nothing"})");
-        if (reads && !ReferenceEquals(transaction, _transaction)) Violate("a read outside the transaction: " + text);
-        if (!reads && transaction is not null) Violate("a pragma inside a transaction: " + text);
+        if (reads && (!_open || !ReferenceEquals(transaction, _transaction))) Violate("a read outside the transaction: " + text);
+        if (!reads && (_open || transaction is not null)) Violate("a pragma while a transaction is open: " + text);
+        if (!step!.Bound.SequenceEqual(bound)) Violate($"other parameters ({string.Join(", ", bound)}): {text}");
         var restores = !reads && text.EndsWith("= ON", StringComparison.Ordinal);
         if (token != (restores ? CancellationToken.None : Token)) Violate("not the expected token: " + text);
-        if (step!.Failure is { } failure) throw failure;
+        if (step.Failure is { } failure) throw failure;
         return step;
     }
 
@@ -118,7 +133,7 @@ internal sealed class ScriptedSqlite : DbConnection
         return table;
     }
 
-    private sealed class ScriptedTransaction(DbConnection connection) : DbTransaction
+    private sealed class ScriptedTransaction(ScriptedSqlite connection) : DbTransaction
     {
         public override IsolationLevel IsolationLevel => IsolationLevel.Serializable;
 
@@ -127,6 +142,12 @@ internal sealed class ScriptedSqlite : DbConnection
         public override void Commit() => throw new NotSupportedException();
 
         public override void Rollback() => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            connection._open = false;
+            base.Dispose(disposing);
+        }
     }
 
     private sealed class ScriptedCommand(ScriptedSqlite owner) : DbCommand
@@ -179,7 +200,7 @@ internal sealed class ScriptedSqlite : DbConnection
             return Task.FromResult<DbDataReader>(new DataTableReader(Table(step.Rows)));
         }
 
-        private object?[] Values() => _parameters.Items.Select(p => p.Value).ToArray();
+        private (string, object?)[] Values() => _parameters.Items.Select(p => (p.ParameterName, p.Value)).ToArray();
     }
 }
 

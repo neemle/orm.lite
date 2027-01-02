@@ -14,7 +14,8 @@ public sealed class UnitLifecycleTests
         await using (var unit = await Planning.Planner.BeginUnitAsync(
             database, [new DropTable("s2_docs")], CancellationToken.None))
         {
-            await unit.VerifyAsync(await database.BeginTransactionAsync(), CancellationToken.None);
+            await using var transaction = await database.BeginTransactionAsync();
+            await unit.VerifyAsync(transaction, CancellationToken.None);
         }
 
         Assert.Empty(database.Sent);
@@ -47,7 +48,8 @@ public sealed class UnitLifecycleTests
 
         await using (var unit = await Planning.Planner.BeginUnitAsync(database, [Rebuilding], CancellationToken.None))
         {
-            await unit.VerifyAsync(await database.BeginTransactionAsync(), CancellationToken.None);
+            await using var transaction = await database.BeginTransactionAsync();
+            await unit.VerifyAsync(transaction, CancellationToken.None);
         }
 
         database.Done();
@@ -63,7 +65,7 @@ public sealed class UnitLifecycleTests
 
         await using (var unit = await Planning.Planner.BeginUnitAsync(database, [Rebuilding], CancellationToken.None))
         {
-            var transaction = await database.BeginTransactionAsync();
+            await using var transaction = await database.BeginTransactionAsync();
 
             var failure = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => unit.VerifyAsync(transaction, CancellationToken.None));
@@ -93,8 +95,15 @@ public sealed class UnitLifecycleTests
 
         var thrown = await Record.ExceptionAsync(async () => await unit.DisposeAsync());
 
-        Assert.True(thrown is null || ReferenceEquals(thrown, failure), thrown?.ToString());
+        Assert.True(thrown is null || Carries(thrown, failure), thrown?.ToString());
         database.Done();
+    }
+
+    private static bool Carries(Exception thrown, Exception failure)
+    {
+        for (var current = thrown; current is not null; current = current.InnerException)
+            if (ReferenceEquals(current, failure)) return true;
+        return false;
     }
 
     [Fact(DisplayName = "a unit begun for no rebuild refuses to rebuild, before it reads the catalogue")]
@@ -103,7 +112,7 @@ public sealed class UnitLifecycleTests
         var database = new ScriptedSqlite();
         await using var unit = await Planning.Planner.BeginUnitAsync(
             database, [new DropTable("s2_docs")], CancellationToken.None);
-        var transaction = await database.BeginTransactionAsync();
+        await using var transaction = await database.BeginTransactionAsync();
 
         var refusal = await Assert.ThrowsAsync<InvalidOperationException>(
             () => unit.PlanAsync(Rebuilding, transaction, CancellationToken.None));
@@ -117,13 +126,14 @@ public sealed class UnitLifecycleTests
     {
         var database = new ScriptedSqlite();
         var insert = new InsertData("s2_docs", [new ColumnRef("a")], [new DataRow([new IntLit(1)])]);
+        var second = new InsertData("s2_docs", [new ColumnRef("a")], [new DataRow([new IntLit(2)])]);
         var table = new CreateTable("s2_new", [new ColumnDef("a", new TypeRef(ColumnType.Int64), false)]);
 
-        var script = await Planning.PlanAsync(database, new Script([insert, insert]));
+        var script = await Planning.PlanAsync(database, new Script([insert, second]));
         var plain = await Planning.PlanAsync(database, table);
 
-        const string Written = "INSERT INTO \"s2_docs\" (\"a\") VALUES (1)";
-        Assert.Equal([Written, Written], script);
+        Assert.Equal(
+            ["INSERT INTO \"s2_docs\" (\"a\") VALUES (1)", "INSERT INTO \"s2_docs\" (\"a\") VALUES (2)"], script);
         Assert.Equal(["CREATE TABLE IF NOT EXISTS \"s2_new\" (\"a\" integer NOT NULL)"], plain);
         Assert.Empty(database.Sent);
     }

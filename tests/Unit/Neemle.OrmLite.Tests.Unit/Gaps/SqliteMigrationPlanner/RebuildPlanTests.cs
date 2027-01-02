@@ -49,17 +49,17 @@ public sealed class RebuildPlanTests
     [Fact(DisplayName = "a guarded add of an absent constraint rebuilds the table")]
     public async Task A_guarded_add_of_an_absent_constraint_rebuilds()
     {
-        var database = Reading(Enforced().Read(SchemaOfOneTable, DocsTable), DocsTable).Run(EnforcementOn);
+        var database = Reading(Enforced().ReadBound(SchemaOfOneTable, "p0", Docs, DocsTable), DocsTable)
+            .Run(EnforcementOn);
 
         Assert.Equal(Rebuilt(WithUnique), await Planning.PlanAsync(database, Unique(ifNotExists: true)));
-        Assert.Contains(database.Bound, values => values.SequenceEqual(new object?[] { Docs }));
     }
 
     [Fact(DisplayName = "a guarded add of a name the table holds plans nothing")]
     public async Task A_guarded_add_of_a_held_name_plans_nothing()
     {
         var held = Table(Docs, "CREATE TABLE s2_docs (id integer, CONSTRAINT UQ UNIQUE (id))");
-        var database = Enforced().Read(SchemaOfOneTable, held).Run(EnforcementOn);
+        var database = Enforced().ReadBound(SchemaOfOneTable, "p0", Docs, held).Run(EnforcementOn);
 
         Assert.Empty(await Planning.PlanAsync(database, Unique(ifNotExists: true)));
     }
@@ -71,8 +71,11 @@ public sealed class RebuildPlanTests
 
         var plan = await Planning.PlanAsync(database, new AddForeignKey("fk", Docs, Cols("v"), "s2_parent", Cols("id")));
 
-        Assert.Equal(4, plan.Count);
-        Assert.Contains("CONSTRAINT \"fk\" FOREIGN KEY (\"v\") REFERENCES \"s2_parent\" (\"id\")", plan[0], StringComparison.Ordinal);
+        Assert.Equal(
+            Rebuilt(
+                "id integer PRIMARY KEY, v integer, "
+                + "CONSTRAINT \"fk\" FOREIGN KEY (\"v\") REFERENCES \"s2_parent\" (\"id\")"),
+            plan);
     }
 
     private static readonly object?[] Keyed = Table(
@@ -86,7 +89,7 @@ public sealed class RebuildPlanTests
     public async Task A_constraint_is_dropped_by_a_rebuild(bool foreignKey, bool ifExists)
     {
         var database = Enforced();
-        if (ifExists) database.Read(Schema, Keyed).Read(SchemaOfOneTable, Keyed);
+        if (ifExists) database.Read(Schema, Keyed).ReadBound(SchemaOfOneTable, "p0", Docs, Keyed);
         Reading(database, Keyed).Run(EnforcementOn);
         Node drop = foreignKey
             ? new DropForeignKey("fk", Docs) { IfExists = ifExists }
@@ -102,7 +105,7 @@ public sealed class RebuildPlanTests
     {
         var database = Enforced()
             .Read(Schema, DocsTable)
-            .Read(SchemaOfOneTable, DocsTable)
+            .ReadBound(SchemaOfOneTable, "p0", Docs, DocsTable)
             .Run(EnforcementOn);
         Node drop = foreignKey
             ? new DropForeignKey("fk", Docs) { IfExists = true }
@@ -144,10 +147,15 @@ public sealed class RebuildPlanTests
         var plan = await Planning.PlanAsync(database, Unique());
 
         Assert.Equal(
-            "INSERT INTO \"sqlite_sequence\" (\"name\", \"seq\") SELECT 's2_docs__orm_rebuild', \"seq\" "
-            + "FROM \"sqlite_sequence\" WHERE \"name\" = 's2_docs'",
-            plan[1]);
-        Assert.Equal([CopyRows, DropDocs, RenameCopy], plan.Skip(2));
+            [
+                Create("id integer PRIMARY KEY AUTOINCREMENT, v integer, CONSTRAINT \"uq\" UNIQUE (\"v\")"),
+                "INSERT INTO \"sqlite_sequence\" (\"name\", \"seq\") SELECT 's2_docs__orm_rebuild', \"seq\" "
+                + "FROM \"sqlite_sequence\" WHERE \"name\" = 's2_docs'",
+                CopyRows,
+                DropDocs,
+                RenameCopy,
+            ],
+            plan);
     }
 
     private static AddColumn Added(bool nullable, bool ifNotExists) =>

@@ -51,7 +51,9 @@ internal static class Catalogue
 
     internal static object?[] Trigger(string name, string table, string sql) => ["trigger", name, table, sql];
 
-    internal static object?[] MarkerTable() => Table("orm_object_markers", "CREATE TABLE orm_object_markers (object_key)");
+    internal static object?[] MarkerTable() => Table(
+        "orm_object_markers",
+        "CREATE TABLE \"orm_object_markers\" (\"object_key\" text NOT NULL PRIMARY KEY, \"marker\" text NOT NULL)");
 
     // table_xinfo: cid, name, type, notnull, dflt_value, pk, hidden.
     internal static object?[] Column(string name, int key = 0) => [0L, name, "integer", 0L, null, (long)key, 0L];
@@ -61,7 +63,7 @@ internal static class Catalogue
         [0L, name, unique ? 1L : 0L, origin, partial ? 1L : 0L];
 
     // index_info: seqno, cid, name (null for an expression).
-    internal static object?[] Member(string? name) => [0L, 0L, name];
+    internal static object?[] Member(string? name) => [0L, name is null ? -2L : 0L, name];
 
     // index_xinfo: seqno, cid, name, desc, coll, key.
     internal static object?[] Term(long position, string? name, bool key = true) =>

@@ -8,7 +8,8 @@ public sealed class ReconcilePlanTests
     private const string Docs = "s2_docs";
 
     private const string Sql =
-        "CREATE TABLE s2_docs (id integer PRIMARY KEY, price text COLLATE orm_decimal, name text, UNIQUE (name))";
+        "CREATE TABLE s2_docs (id integer PRIMARY KEY, price text COLLATE orm_decimal, name text, deleted_at text, "
+        + "UNIQUE (name))";
 
     private static readonly object?[] DocsTable = Table(Docs, Sql);
 
@@ -19,12 +20,17 @@ public sealed class ReconcilePlanTests
     private static string Created(string index = "ix") =>
         $"CREATE INDEX IF NOT EXISTS \"{index}\" ON \"s2_docs\" (\"name\")";
 
-    private static ReconcileIndex Guarded(NodeList? collisionKeys = null, string index = "ix") =>
-        new(OnName(index), Cols("NAME"), collisionKeys);
+    private static ReconcileIndex Guarded(string index = "ix") => new(OnName(index), Cols("NAME"));
+
+    // The request the collision keys come with: a unique index over them on the live rows only.
+    private static ReconcileIndex LiveOnly(params string[] keys) => new(
+        new CreateIndex("ix_live", Docs, Cols(keys), true, new Where([new IsNull(new ColumnRef("deleted_at"))])),
+        Cols([.. keys, "deleted_at"]),
+        Cols(keys));
 
     private static ScriptedSqlite Present(params object?[][] schema) => new ScriptedSqlite()
         .Read(Schema, schema)
-        .Read(Columns(Docs), Column("id", 1), Column("price"), Column("name"));
+        .Read(Columns(Docs), Column("id", 1), Column("price"), Column("name"), Column("deleted_at"));
 
     [Fact(DisplayName = "a reconcile for a table that is not there plans nothing")]
     public async Task An_absent_table_plans_nothing()
@@ -93,7 +99,12 @@ public sealed class ReconcilePlanTests
             .Read(Members("ix_foreign"), Member("id"), Member("price"))
             .Read(Schema, DocsTable);
 
-        Assert.Equal([Created()], await Planning.PlanAsync(database, Guarded(Cols("id", "name"))));
+        Assert.Equal(
+            [
+                "CREATE UNIQUE INDEX IF NOT EXISTS \"ix_live\" ON \"s2_docs\" (\"id\", \"name\") "
+                + "WHERE \"deleted_at\" IS NULL",
+            ],
+            await Planning.PlanAsync(database, LiveOnly("id", "name")));
     }
 
     [Theory(DisplayName = "a total unique index or constraint over the collision keys refuses the live-only index")]
@@ -105,10 +116,10 @@ public sealed class ReconcilePlanTests
             .Read(Indexes(Docs), Listed("ux", true, origin))
             .Read(Members("ux"), Member("NAME"), Member("id"));
 
-        var refusal = await Planning.RefusedAsync<InvalidOperationException>(database, Guarded(Cols("id", "name")));
+        var refusal = await Planning.RefusedAsync<InvalidOperationException>(database, LiveOnly("id", "name"));
 
         Assert.Equal(
-            $"Live-only index ix on table s2_docs over columns (id, name) cannot take effect: {owner} ux is unique over "
+            $"Live-only index ix_live on table s2_docs over columns (id, name) cannot take effect: {owner} ux is unique over "
             + "the same columns without a live-row predicate. Convert it with an explicit migration: create the partial "
             + "index, then drop the total one.",
             refusal.Message);

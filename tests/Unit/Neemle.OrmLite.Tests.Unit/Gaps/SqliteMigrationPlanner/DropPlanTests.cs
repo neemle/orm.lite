@@ -97,21 +97,33 @@ public sealed class DropPlanTests
             DocsTable, RefsTable,
             IndexObject("ix_other", Docs, "CREATE INDEX ix_other ON s2_docs (note)"),
             IndexObject("ix_code", Docs, "CREATE INDEX ix_code ON s2_docs (code)"),
+            IndexObject("ix_where", Docs, "CREATE INDEX ix_where ON s2_docs (note) WHERE code IS NOT NULL"),
         ];
         var marked = new object?[][] { DocsTable, MarkerTable() };
-        var database = Unbound(schema[0], schema[1], schema[2], schema[3])
+        var database = Unbound(schema)
             .Read(Schema, schema)
             .Read(Schema, schema)
-            .Read(Indexes(Docs), Listed("ix_other"), Listed("ix_code"), Listed("sqlite_autoindex_s2_docs_1", true, "pk"))
+            .Read(
+                Indexes(Docs),
+                Listed("ix_other"),
+                Listed("ix_code"),
+                Listed("ix_where", partial: true),
+                Listed("sqlite_autoindex_s2_docs_1", true, "pk"))
             .Read(Terms("ix_other"), Term(0, "note"))
             .Read(Terms("ix_code"), Term(0, "code"), Term(1, null), Term(2, null, key: false))
+            .Read(Terms("ix_where"), Term(0, "note"))
             .Read(Schema, marked)
             .Read(Marker("column:s2_docs.code"), ["kept"]);
 
         var plan = await Planning.PlanAsync(database, Code());
 
         Assert.Equal(
-            ["DROP INDEX \"ix_code\"", "ALTER TABLE \"s2_docs\" DROP COLUMN \"code\"", Forget("column:s2_docs.code")],
+            [
+                "DROP INDEX \"ix_code\"",
+                "DROP INDEX \"ix_where\"",
+                "ALTER TABLE \"s2_docs\" DROP COLUMN \"code\"",
+                Forget("column:s2_docs.code"),
+            ],
             plan);
     }
 
@@ -171,6 +183,23 @@ public sealed class DropPlanTests
         Assert.Equal(
             ["DROP TRIGGER IF EXISTS \"main\".\"s2_trigger\""],
             await Planning.PlanAsync(database, new DropTrigger(Docs, "S2_TRIGGER")));
+    }
+
+    private static ScriptedSqlite WithTriggerElsewhere() => new ScriptedSqlite().Read(
+        Schema,
+        Trigger("s2_trigger", "s2_other", "CREATE TRIGGER s2_trigger AFTER INSERT ON s2_other BEGIN SELECT 1; END"));
+
+    [Fact(DisplayName = "a guarded drop leaves the same-named trigger of another table")]
+    public async Task A_trigger_of_another_table_is_left() =>
+        Assert.Empty(await Planning.PlanAsync(WithTriggerElsewhere(), new DropTrigger(Docs, "s2_trigger")));
+
+    [Fact(DisplayName = "a plain drop of a trigger that only another table has is refused")]
+    public async Task A_trigger_of_another_table_is_not_dropped()
+    {
+        var refusal = await Planning.RefusedAsync<InvalidOperationException>(
+            WithTriggerElsewhere(), new DropTrigger(Docs, "s2_trigger", false));
+
+        Assert.Equal("table 's2_docs' has no trigger named 's2_trigger'.", refusal.Message);
     }
 
     private const string Query = "CREATE VIEW \"s2_view\" AS SELECT \"id\" FROM \"s2_docs\"";

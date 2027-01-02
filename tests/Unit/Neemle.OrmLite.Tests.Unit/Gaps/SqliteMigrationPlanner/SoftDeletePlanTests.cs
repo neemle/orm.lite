@@ -95,6 +95,7 @@ public sealed class SoftDeletePlanTests
         Assert.Equal([Drop, Forget(Key)], plan.Distinct());
         Assert.Equal(Drop, plan[0]);
         Assert.Single(plan, statement => statement == Drop);
+        Assert.InRange(plan.Count, 2, 3);
     }
 
     private static readonly NodeList Terms = [new ColumnRef("a"), new ColumnRef("b")];

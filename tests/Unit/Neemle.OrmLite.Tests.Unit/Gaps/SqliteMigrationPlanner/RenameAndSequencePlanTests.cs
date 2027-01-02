@@ -26,7 +26,7 @@ public sealed class RenameAndSequencePlanTests
         object?[][] schema =
         [
             Table(Docs, "CREATE TABLE s2_docs (deleted_at)"),
-            IndexObject("s2x.y", Docs, "CREATE INDEX i ON s2_docs (deleted_at)"),
+            IndexObject("ix_deleted", Docs, "CREATE INDEX ix_deleted ON s2_docs (deleted_at)"),
             Table("s2x", "CREATE TABLE s2x (id)"),
             MarkerTable(),
         ];
@@ -49,12 +49,11 @@ public sealed class RenameAndSequencePlanTests
 
     private const string Forgotten = "DELETE FROM \"orm_sequences\" WHERE \"name\" = 's2_seq'";
 
-    private static readonly object?[] SequenceTable = Table("orm_sequences", "CREATE TABLE orm_sequences (name)");
-
     private static readonly string[] SequenceColumns = ["name", "start", "increment", "last", "created_by"];
 
+    // The stored definition names the columns that table_xinfo then lists.
     private static ScriptedSqlite WithSequenceTable(params string[] columns) => new ScriptedSqlite()
-        .Read(Schema, SequenceTable)
+        .Read(Schema, Table("orm_sequences", $"CREATE TABLE orm_sequences ({string.Join(", ", columns)})"))
         .Read(Columns("orm_sequences"), columns.Select(c => Column(c)).ToArray());
 
     [Theory(DisplayName = "a sequence is created in the library's table and carries the version that created it")]

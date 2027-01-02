@@ -29,7 +29,8 @@ internal static class Planning
         using var caller = new CancellationTokenSource();
         database.Token = caller.Token;
         await using var unit = await Planner.BeginUnitAsync(database, [operation], version, caller.Token);
-        var transaction = await database.BeginTransactionAsync(CancellationToken.None);
+        // Disposed before the unit, which restores enforcement outside any transaction.
+        await using var transaction = await database.BeginTransactionAsync(CancellationToken.None);
         var planned = await unit.PlanAsync(operation, transaction, caller.Token);
         return planned.Select(s => s.Text).ToList();
     }
