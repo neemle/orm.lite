@@ -95,7 +95,7 @@ internal sealed class OneToOneAnalysis
 
     private ForeignKeyIntent? Constraint(Entity owner, OneToOneIntent intent)
     {
-        var keys = owner.ForeignKeyIntents.Where(i => i.Navigation == intent.Navigation).ToArray();
+        var keys = owner.ForeignKeyIntents.Where(i => i.Navigation == intent.Navigation && i.End is null).ToArray();
         if (keys.Length == 1 && intent.UniqueName.Length != 0) return keys[0];
         Error(owner, intent, "MissingConstraintIntent");
         return null;
@@ -104,8 +104,6 @@ internal sealed class OneToOneAnalysis
     private bool Names(Entity owner, OneToOneIntent intent)
     {
         if (!ForeignKeyAnalysis.ValidName(intent.UniqueName) || !_unique.Add(intent.UniqueName)
-            || _entities.SelectMany(e => e.Indexes).Any(i => string.Equals(i.Name, intent.UniqueName,
-                StringComparison.OrdinalIgnoreCase))
             || _entities.SelectMany(e => e.ForeignKeyIntents).Any(k => string.Equals(k.Name, intent.UniqueName,
                 StringComparison.OrdinalIgnoreCase)))
         { Error(owner, intent, "ConflictingConstraint"); return false; }

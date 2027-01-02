@@ -32,7 +32,7 @@ internal static class MigrationShape
     /// <summary>A class, or a record class (which cannot derive from Migration and is reported).</summary>
     internal static bool IsDeclaration(SyntaxNode node) =>
         node is ClassDeclarationSyntax
-        || node is RecordDeclarationSyntax;
+        || (node is RecordDeclarationSyntax && node.RawKind == (int)SyntaxKind.RecordDeclaration);
 
     internal static void Report(SourceProductionContext spc, ImmutableArray<Mig> migs)
     {
@@ -50,7 +50,6 @@ internal static class MigrationShape
         if (!chain.All(t => Reachable(t.DeclaredAccessibility)))
             return "it, or a type it is nested in, is private, protected or private protected, which the generated "
                 + "code cannot name";
-        if (type.IsStatic) return "it is a static class";
         if (type.IsAbstract) return "it is abstract";
         if (!Derives(type)) return "it does not derive from " + MigrationBase;
         var parameterless = type.InstanceConstructors
