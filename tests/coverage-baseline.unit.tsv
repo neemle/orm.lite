@@ -75,7 +75,6 @@ Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ShapeDiagnostics	ReportComposi
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ShapeDiagnostics	ReportTypeIssues(Microsoft.CodeAnalysis.SourceProductionContext, System.Collections.Immutable.ImmutableArray<Neemle.OrmLite.Generator.OrmGenerator.Entity>)	0	1
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.SymbolFacts	AttributeLocation(Microsoft.CodeAnalysis.AttributeData, Microsoft.CodeAnalysis.INamedTypeSymbol)	0	1
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.SymbolFacts	DeclaredNearer(Microsoft.CodeAnalysis.ISymbol, Microsoft.CodeAnalysis.ISymbol, Microsoft.CodeAnalysis.INamedTypeSymbol)	0	1
-Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.SymbolFacts	IsNullable(Microsoft.CodeAnalysis.IPropertySymbol)	0	1
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.TableNameAudit	Report(Microsoft.CodeAnalysis.SourceProductionContext, Neemle.OrmLite.Generator.OrmGenerator.Entity, string, string)	0	1
 Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresHistoryLayout	Column(Neemle.OrmLite.SchemaObservedColumn, string, int, Neemle.OrmLite.SchemaDefaultKind)	0	5
 Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresHistoryLayout	Core(Neemle.OrmLite.SchemaObservedColumn, string, int)	0	2
