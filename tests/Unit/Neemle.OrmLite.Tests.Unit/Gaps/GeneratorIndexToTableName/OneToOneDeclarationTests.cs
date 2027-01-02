@@ -199,7 +199,7 @@ public sealed class OneToOneDeclarationTests
     public void Keyword_names_are_escaped_in_both_loaders()
     {
         var run = IndexRun.Generate(Source(
-            Marks.Replace("OneToOne(\"BadgeId\"", "OneToOne(\"class\"")
+            Marks.Replace("OneToOne(\"BadgeId\", \"AccountOwner\")", "OneToOne(\"class\", \"static\")")
                 + "public StaffBadge? @event { get; set; } public Guid? @class { get; set; } ",
             "[InverseOneToOne(\"event\")] public AccountOwner? @static { get; set; } "));
 

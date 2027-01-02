@@ -197,7 +197,8 @@ public sealed class RelationPolicyTests
         string navigation, string key, string method)
     {
         var run = IndexRun.Generate(Source(Account(
-            "public Guid? " + key + " { get; set; } public Team? " + navigation + " { get; set; } ",
+            "public Guid? " + key + " { get; set; } [Reference(\"" + key.TrimStart('@') + "\")] public Team? "
+                + navigation + " { get; set; } ",
             table: "[Table(\"user_account\", Managed = false)] ")));
 
         run.Reports();

@@ -84,12 +84,22 @@ public sealed class SoftDeleteListTests
         Describes(run, Deleted);
     }
 
-    [Theory]
-    [InlineData("SoftDelete(null!, " + Platform + ")", null)]
-    [InlineData("SoftDelete(\"first\", \"second\", " + Platform + ")", "CS1729")]
-    public void A_declaration_that_names_no_column_takes_DeletedAt(string attribute, string? inputError)
+    [Fact]
+    public void A_null_column_name_takes_DeletedAt()
     {
-        var run = IndexRun.Generate(Source(attribute), inputError is null ? [] : [inputError]);
+        var run = IndexRun.Generate(Source("SoftDelete(null!, " + Platform + ")"));
+
+        run.Reports();
+        Describes(run, Deleted);
+    }
+
+    [Fact]
+    public void A_declaration_with_unbindable_arguments_takes_DeletedAt()
+    {
+        var run = IndexRun.Generate(
+            Source("SoftDelete(\"first\", \"second\")").Replace("{ public Guid Id", "{ public Guid TenantId "
+                + "{ get; set; } public Guid Id"),
+            "CS1729");
 
         run.Reports();
         Describes(run, Deleted);

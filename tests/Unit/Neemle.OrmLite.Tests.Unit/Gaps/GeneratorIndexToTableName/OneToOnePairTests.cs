@@ -33,15 +33,16 @@ public sealed class OneToOnePairTests
         IndexRun.InOrder(pairs.Select(IndexRun.Flat), run.Calls("OneToOne").Select(IndexRun.Flat));
     }
 
-    private static string Refused(string source, string navigation, string owner, string reason) => IndexRun.Error(
-        IndexRun.At(source, "? ", navigation), "ORMLITE036",
+    private static string Refused(
+        string source, string before, string navigation, string owner, string reason) => IndexRun.Error(
+        IndexRun.At(source, before, navigation), "ORMLITE036",
         "One-to-one navigation '" + owner + "." + navigation + "': " + reason
         + ". The generated schema baseline is withheld.");
 
-    private static string BadgeRefused(string source, string reason) => Refused(source, "Badge", "AccountOwner", reason);
+    private static string BadgeRefused(string source, string reason) => Refused(source, "StaffBadge? ", "Badge", "AccountOwner", reason);
 
     private static string OwnerRefused(string source, string reason) =>
-        Refused(source, "AccountOwner", "StaffBadge", reason);
+        Refused(source, "AccountOwner? ", "AccountOwner", "StaffBadge", reason);
 
     private static void Withholds(IndexOutcome run, params string[] diagnostics)
     {
@@ -314,7 +315,7 @@ public sealed class OneToOnePairTests
         var run = IndexRun.Generate(source);
 
         Withholds(run,
-            Refused(source, "Spare", "AccountOwner", "AmbiguousPair"),
+            Refused(source, "SpareBadge? ", "Spare", "AccountOwner", "AmbiguousPair"),
             IndexRun.Error(
                 IndexRun.At(source, "Spare\")] public AccountOwner? ", "AccountOwner"), "ORMLITE036",
                 "One-to-one navigation 'SpareBadge.AccountOwner': InvalidInverse. The generated schema baseline is "

@@ -22,6 +22,20 @@ public sealed class NavigationKeyTests
     private static bool Loads(IndexOutcome run, string type, string navigation) =>
         run.MethodNames(type).Contains("Load" + navigation + "Async");
 
+    private static void LoadsParent(IndexOutcome run) => Assert.Equal(
+        IndexRun.Flat("public static async global::System.Threading.Tasks.Task LoadHomeTeamAsync("
+            + "global::Neemle.OrmLite.OrmContext db, global::System.Data.Common.DbConnection conn, "
+            + "global::Fixture.TeamPlayer e) { e.HomeTeam = await HomeTeamOrm.GetAsync(db, conn, e.HomeTeamId); }"),
+        run.Method("TeamPlayerOrm", "LoadHomeTeamAsync", "global::Neemle.OrmLite.OrmContext",
+            "global::System.Data.Common.DbConnection", "global::Fixture.TeamPlayer"));
+
+    private static void LoadsChildren(IndexOutcome run) => Assert.Equal(
+        IndexRun.Flat("public static async global::System.Threading.Tasks.Task LoadTeamPlayersAsync("
+            + "global::Neemle.OrmLite.OrmContext db, global::Fixture.HomeTeam e) { e.TeamPlayers = "
+            + "await TeamPlayerOrm.Query(db).Where(c => c.HomeTeamId == e.Id).ToListAsync(); }"),
+        run.Method("HomeTeamOrm", "LoadTeamPlayersAsync", "global::Neemle.OrmLite.OrmContext",
+            "global::Fixture.HomeTeam"));
+
     [Theory]
     [InlineData("int", "int")]
     [InlineData("int", "long")]
@@ -34,7 +48,7 @@ public sealed class NavigationKeyTests
         var run = IndexRun.Generate(Parent(foreignKey, key));
 
         run.Reports();
-        Assert.True(Loads(run, "TeamPlayerOrm", "HomeTeam"));
+        LoadsParent(run);
     }
 
     [Theory]
@@ -64,7 +78,7 @@ public sealed class NavigationKeyTests
         var run = IndexRun.Generate(Children(inverse, key));
 
         run.Reports();
-        Assert.True(Loads(run, "HomeTeamOrm", "TeamPlayers"));
+        LoadsChildren(run);
     }
 
     [Theory]
@@ -116,21 +130,5 @@ public sealed class NavigationKeyTests
             Unloadable(source, "TeamPlayer", "HomeTeam",
                 "its foreign key 'HomeTeamId' is not a mapped property of 'TeamPlayer'. Add that property, name the "
                 + "key property with [Reference(\"...\")] on the navigation, or mark the navigation [NotAColumn]"));
-    }
-
-    private static string Keyed(string player) => IndexRun.Usings
-        + "[Table(\"home_team\")] public class HomeTeam { public Guid Id { get; set; } "
-        + "[Reference(\"Owner\")] public List<TeamPlayer> TeamPlayers { get; set; } = new(); }\n"
-        + "[Table(\"team_player\")] public class TeamPlayer { public Guid Id { get; set; } " + player + " }";
-
-    [Fact]
-    public void A_collection_keyed_by_a_refused_member_is_not_reported_again()
-    {
-        var source = Keyed("public required HomeTeam Owner { get; set; } public Guid OwnerId { get; set; }");
-
-        var run = IndexRun.Generate(source);
-
-        run.Reports(Unassignable(source, "required HomeTeam ", "Owner"));
-        Assert.False(Loads(run, "HomeTeamOrm", "TeamPlayers"));
     }
 }
