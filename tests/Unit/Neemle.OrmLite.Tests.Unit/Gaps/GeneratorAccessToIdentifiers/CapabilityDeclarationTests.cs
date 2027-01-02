@@ -40,14 +40,14 @@ public sealed class CapabilityDeclarationTests
             {
                 public System.Guid Id { get; set; }
                 public System.DateTime? DeletedAt { get; set; }
-                [Index(LiveOnly = true)] public string Code { get; set; } = "";
+                [Index(LiveOnly = true, Unique = true)] public string Code { get; set; } = "";
             }
             [Table("managed")] [SoftDelete(Tenant = SoftDeleteAttribute.Platform)]
             public class Kept
             {
                 public System.Guid Id { get; set; }
                 public System.DateTime? DeletedAt { get; set; }
-                [Index(LiveOnly = true, Unique = false)] public string Code { get; set; } = "";
+                [Index(Unique = true, LiveOnly = true)] public string Code { get; set; } = "";
             }
             """;
 
@@ -59,7 +59,7 @@ public sealed class CapabilityDeclarationTests
                     Slice.At(source, "class ", "Kept"), "Kept",
                     "indexes (the generated reconcile checks the catalog)", "CatalogGuard"),
                 Refused(
-                    Slice.At(source, "[", "Index(LiveOnly = true, Unique = false)"), "Kept",
+                    Slice.At(source, "[", "Index(Unique = true, LiveOnly = true)"), "Kept",
                     "the LiveOnly index 'ix_managed_code_live'", "PartialIndex"),
             ],
             run.Diagnostics);

@@ -115,7 +115,7 @@ public sealed class ForeignKeyReferenceTests
     [Fact(DisplayName = "a view is an unmanaged endpoint and has no get by key")]
     public void The_target_is_no_view() => OneChange(
         Extra, Keys, Navigation,
-        "public Glance Other { get; set; } = null!; } [View(\"glances\")] public class Glance "
+        "[Reference(\"OtherId\")] public Glance Other { get; set; } = null!; } [View(\"glances\")] public class Glance "
         + "{ public System.Guid Id { get; set; }",
         source =>
         [
