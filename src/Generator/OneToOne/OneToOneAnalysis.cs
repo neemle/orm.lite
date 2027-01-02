@@ -104,10 +104,12 @@ internal sealed class OneToOneAnalysis
     private bool Names(Entity owner, OneToOneIntent intent)
     {
         if (!ForeignKeyAnalysis.ValidName(intent.UniqueName) || !_unique.Add(intent.UniqueName)
+            || _entities.SelectMany(e => e.Indexes).Any(i => string.Equals(i.Name, intent.UniqueName,
+                StringComparison.OrdinalIgnoreCase))
             || _entities.SelectMany(e => e.ForeignKeyIntents).Any(k => string.Equals(k.Name, intent.UniqueName,
                 StringComparison.OrdinalIgnoreCase)))
         { Error(owner, intent, "ConflictingConstraint"); return false; }
-        if (_providers.Providers.Any(p => _providers.Find(p)?.MaxIdentifierBytes is { } limit
+        if (_providers.Providers.Any(p => (_providers.Find(p) is { } found ? found.MaxIdentifierBytes : 20) is { } limit
             && Encoding.UTF8.GetByteCount(intent.UniqueName) > limit))
         { Error(owner, intent, "ConflictingConstraint: identifier exceeds provider byte limit"); return false; }
         return true;

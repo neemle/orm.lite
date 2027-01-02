@@ -39,5 +39,5 @@ internal static class PolicyDiagnostics
     private static string? Target(Entity entity, string navigation) =>
         entity.Relations.FirstOrDefault(r => r.Nav == navigation)?.TargetFull
         ?? entity.Collections.FirstOrDefault(c => c.Nav == navigation)?.ChildFull
-        ?? entity.ManyToMany.FirstOrDefault(m => m.Nav == navigation)?.OtherFull ?? entity.Full;
+        ?? entity.ManyToMany.FirstOrDefault(m => m.Nav == navigation)?.OtherFull;
 }

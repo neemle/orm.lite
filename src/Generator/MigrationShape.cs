@@ -50,6 +50,7 @@ internal static class MigrationShape
         if (!chain.All(t => Reachable(t.DeclaredAccessibility)))
             return "it, or a type it is nested in, is private, protected or private protected, which the generated "
                 + "code cannot name";
+        if (type.IsStatic) return "it is a static class";
         if (type.IsAbstract) return "it is abstract";
         if (!Derives(type)) return "it does not derive from " + MigrationBase;
         var parameterless = type.InstanceConstructors
@@ -65,7 +66,7 @@ internal static class MigrationShape
     }
 
     private static bool Reachable(Accessibility accessibility) =>
-        accessibility is Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal;
+        accessibility is Accessibility.Public or Accessibility.Internal;
 
     private static bool Derives(INamedTypeSymbol type)
     {

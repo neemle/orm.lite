@@ -50,7 +50,7 @@ internal static class OneToOneReader
 
     internal static void Visit(EntityScan scan, IPropertySymbol property)
     {
-        if (!HasAttr(property, Prefix + "OneToOneAttribute") || (property.Type as INamedTypeSymbol ?? (property.Type as IArrayTypeSymbol)?.ElementType as INamedTypeSymbol) is not { } target) return;
+        if (!HasAttr(property, Prefix + "OneToOneAttribute") || property.Type is not INamedTypeSymbol target) return;
         var fk = AttrArg(property, Prefix + "OneToOneAttribute") ?? "";
         scan.Navs.Add(new EntityScan.NavRef(property.Name, target, fk, null, LocationOf(property)));
     }

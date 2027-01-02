@@ -41,7 +41,7 @@ internal sealed class OneToOneLoader(Entity entity, OneToOneModel pair, bool uni
         yield return Cs.Statement(Syn.Qualified(Runtime + "OneToOneReadGuard").Dot("Require")
             .Of(Cs.Id("e"), Syn.Spelled(Navigation)));
         yield return Cs.Statement(Cs.Id("ct").Dot("ThrowIfCancellationRequested").Of());
-        if (Owner && pair.Nullable) yield return Absent();
+        if (Owner && pair.Nullable && !unit) yield return Absent();
         yield return new CsStatement(StatementKind.Local, Cs.Await(Lookup()), "value") { IsVar = true };
         yield return Cs.Statement(Cs.Assign(Member(Navigation), Cs.Id("value")));
     }
