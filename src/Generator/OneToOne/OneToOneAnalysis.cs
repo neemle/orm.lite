@@ -18,7 +18,7 @@ internal sealed class OneToOneAnalysis
     private readonly ImmutableArray<Entity> _entities;
     private readonly ProviderSet _providers;
     private readonly List<OneToOneModel> _models = new();
-    private readonly HashSet<string> _unique = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _unique = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _inverse = new(StringComparer.Ordinal);
 
     internal OneToOneAnalysis(Action<Diagnostic> report, ImmutableArray<Entity> entities, ProviderSet providers)
@@ -52,7 +52,7 @@ internal sealed class OneToOneAnalysis
     private Entity? Target(Entity owner, OneToOneIntent intent)
     {
         var target = _entities.FirstOrDefault(e => e.Full == intent.Target);
-        if (target is null || !Supported(owner) || !Supported(target) || owner.Full == target.Full)
+        if (target is null || !Supported(owner) || owner.Full == target.Full)
         { Error(owner, intent, "UnsupportedSchema"); return null; }
         if (!intent.Assignable) { Error(owner, intent, "InvalidNullability"); return null; }
         return target;
@@ -82,7 +82,7 @@ internal sealed class OneToOneAnalysis
     private void Add(Entity owner, Entity target, OneToOneIntent intent, (Prop Local, Prop Key) columns,
         ForeignKeyIntent constraint)
     {
-        if (_models.Any(m => m.OwnerFull == owner.Full && m.ForeignKeyColumn == columns.Local.Column)
+        if (_models.Any(m => m.ForeignKeyColumn == columns.Local.Column)
             || !_inverse.Add(target.Full + "\0" + intent.Inverse))
         { Error(owner, intent, "AmbiguousPair"); return; }
         _models.Add(new OneToOneModel(intent, owner.Full, target.Full, columns.Local.Column, columns.Key.Column)
