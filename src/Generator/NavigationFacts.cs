@@ -29,7 +29,7 @@ internal static class NavigationFacts
     private static bool Widens(string from, string to) => from switch
     {
         "int" => to is "long" or "double" or "decimal",
-        "long" => to is "double",
-        _ => false,
+        "long" => to is "double" or "decimal",
+        _ => to is "decimal",
     };
 }

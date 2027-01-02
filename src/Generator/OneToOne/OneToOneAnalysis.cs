@@ -73,7 +73,7 @@ internal sealed class OneToOneAnalysis
         var primary = Key(target);
         var local = owner.Props.FirstOrDefault(p => p.Name == intent.ForeignKey);
         if (primary is null || Key(owner) is null) { Error(owner, intent, "UnsupportedKey"); return null; }
-        if (local is null) { Error(owner, intent, "UnmappedForeignKey"); return null; }
+        if (local is null) { Error(owner, intent, "MissingForeignKey"); return null; }
         if (ForeignKeyAnalysis.Shape(local) != ForeignKeyAnalysis.Shape(primary))
         { Error(owner, intent, "IncompatibleKey"); return null; }
         return (local, primary);
@@ -82,7 +82,8 @@ internal sealed class OneToOneAnalysis
     private void Add(Entity owner, Entity target, OneToOneIntent intent, (Prop Local, Prop Key) columns,
         ForeignKeyIntent constraint)
     {
-        if (!_inverse.Add(target.Full + "\0" + intent.Inverse))
+        if (_models.Any(m => m.OwnerFull == owner.Full && m.ForeignKeyColumn == columns.Local.Column)
+            || !_inverse.Add(target.Full + "\0" + intent.Inverse))
         { Error(owner, intent, "AmbiguousPair"); return; }
         _models.Add(new OneToOneModel(intent, owner.Full, target.Full, columns.Local.Column, columns.Key.Column)
         {

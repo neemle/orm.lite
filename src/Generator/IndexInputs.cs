@@ -20,8 +20,8 @@ internal static class IndexInputs
     {
         if (attribute.ConstructorArguments.Length == 0) return [];
         var argument = attribute.ConstructorArguments[0];
-        if (argument.Kind != TypedConstantKind.Array || argument.IsNull) return [];
-        return argument.Values.Select(v => v.Value as string ?? "x").ToList();
+        if (argument.Kind != TypedConstantKind.Array) return [];
+        return argument.Values.Select(v => v.Value as string ?? "").ToList();
     }
 
     /// <summary>The problem of a whole-number literal, or null when it fits a 64-bit integer.</summary>

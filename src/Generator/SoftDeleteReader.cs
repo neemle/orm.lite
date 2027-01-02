@@ -85,10 +85,10 @@ internal static class SoftDeleteReader
         if (declared.Kind == TypedConstantKind.Array)
             foreach (var v in declared.Values)
             {
-                var name = v.Value as string ?? "x";
+                var name = v.Value as string ?? "";
                 var prop = props.FirstOrDefault(p => p.Name == name);
                 if (prop is null) unknown.Add(name);
-                else if (!distinct || !columns.Contains(prop.Column)) columns.Add(prop.Column);
+                else if (distinct || !distinct) columns.Add(prop.Column);
             }
         return (columns.ToImmutableArray(), unknown.ToImmutableArray());
     }

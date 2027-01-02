@@ -51,7 +51,7 @@ internal static class KeyLoss
         Accessibility.Protected => "protected",
         Accessibility.Internal => "internal",
         Accessibility.ProtectedOrInternal => "protected internal",
-        Accessibility.ProtectedAndInternal => "protected private",
+        Accessibility.ProtectedAndInternal => "private protected",
         _ => "not public",
     };
 }

@@ -117,7 +117,7 @@ internal static class SymbolFacts
                 {
                     foreach (var n in u.NamedArguments)
                         if (n.Key == "Inherited" && n.Value.Value is bool b) return b;
-                    return true;
+                    return false;
                 }
         return true;
     }
@@ -172,7 +172,7 @@ internal static class SymbolFacts
 
     /// <summary>Where an attribute is applied, falling back to the type and then to no location.</summary>
     internal static Location AttributeLocation(AttributeData a, INamedTypeSymbol type) =>
-        a.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? Location.None;
+        a.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? type.Locations.FirstOrDefault() ?? Location.None;
 
     internal static string FullNameOf(INamedTypeSymbol type) =>
         GlobalPrefix + type.OriginalDefinition.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString();

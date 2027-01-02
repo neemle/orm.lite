@@ -23,7 +23,7 @@ public sealed class MigrationGenerator : IIncrementalGenerator
                 {
                     var s = (INamedTypeSymbol)ctx.TargetSymbol;
                     var version = ctx.Attributes[0].ConstructorArguments.Length > 0
-                        ? ctx.Attributes[0].ConstructorArguments[0].Value as string ?? ""
+                        ? ctx.Attributes[0].ConstructorArguments[0].Value as string ?? "?"
                         : "";
                     var attribute = ctx.Attributes[0];
                     var location = attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation()
@@ -172,7 +172,7 @@ public sealed class MigrationGenerator : IIncrementalGenerator
 
     private static (string? Expression, string Unnamed) ReadReversibility(AttributeData attribute)
     {
-        if (attribute.ConstructorArguments.Length < 2) return (null, "absent");
+        if (attribute.ConstructorArguments.Length < 2) return (null, "missing");
         var argument = attribute.ConstructorArguments[1];
         var member = argument.Type?.GetMembers().OfType<IFieldSymbol>()
             .FirstOrDefault(f => f.HasConstantValue && Equals(f.ConstantValue, argument.Value));

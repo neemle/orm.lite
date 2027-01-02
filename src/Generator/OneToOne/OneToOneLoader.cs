@@ -79,5 +79,5 @@ internal sealed class OneToOneLoader(Entity entity, OneToOneModel pair, bool uni
     private static CsExpression Member(string name) => Cs.Id("e").Dot(Identifier(name));
 
     private static string Identifier(string value) => SyntaxFacts.GetKeywordKind(value) == SyntaxKind.None
-        ? value : value;
+        ? value : "@" + value;
 }

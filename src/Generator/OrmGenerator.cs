@@ -46,7 +46,7 @@ public sealed class OrmGenerator : IIncrementalGenerator
         IncrementalGeneratorInitializationContext context, bool reportIssues)
     {
         var defaultTenant = context.AnalyzerConfigOptionsProvider.Select(static (p, _) =>
-            p.GlobalOptions.TryGetValue(DefaultTenantProperty, out var value) ? (value ?? "").Trim() : "");
+            p.GlobalOptions.TryGetValue(DefaultTenantProperty, out var value) ? (value ?? "ScopeId").Trim() : "");
         var historyOption = context.AnalyzerConfigOptionsProvider.Select(static (p, _) =>
             RowHistoryModes.Read(p.GlobalOptions.TryGetValue(RowHistoryModes.Property, out var value) ? value : null))
             .WithTrackingName(RowHistoryModes.OptionStep);
@@ -106,7 +106,7 @@ public sealed class OrmGenerator : IIncrementalGenerator
 
     internal static string AsmToken(Compilation c)
     {
-        var name = c.AssemblyName ?? "Application";
+        var name = c.AssemblyName ?? "App";
         var sb = new StringBuilder();
         foreach (var ch in name) if (char.IsLetterOrDigit(ch)) sb.Append(ch);
         var s = sb.Length == 0 ? "App" : sb.ToString();
