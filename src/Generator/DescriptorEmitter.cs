@@ -100,7 +100,8 @@ internal static class DescriptorEmitter
             t.Collation is null ? Syn.Null : Syn.Str(t.Collation),
             Syn.Flag(t.Lower)));
         d = d.Dot("Index").Of([Syn.Str(ix.Name), Syn.Flag(ix.Unique), Syn.Flag(ix.LiveOnly), .. terms]);
-        return ix.Filter.IsEmpty ? d : d.Dot("Filter").Of([.. ix.Filter.Select(ConditionOf)]);
+        // MUTANT M2: the Filter member is not emitted
+        return d;
     }
 
     private static string NullsName(int nulls) =>

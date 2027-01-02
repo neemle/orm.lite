@@ -18,7 +18,8 @@ internal static class SaveBindingEmitter
         && e.GeneratedMarks.IsDefaultOrEmpty && e.VersionMarks.IsDefaultOrEmpty;
 
     private static bool SafeSoft(OrmGenerator.SoftDeclaration? soft) => soft is null || soft.Platform
-        && !soft.TenantDeclared && soft.LabelName is null && soft.OwnerColumns.IsEmpty
+        // MUTANT M5: the label condition is removed (predicted to survive, Platform implies TenantDeclared)
+        && !soft.TenantDeclared && soft.OwnerColumns.IsEmpty
         && soft.PinnedColumns.IsEmpty && soft.StatusColumns.IsEmpty && soft.UnversionedColumns.IsEmpty;
 
     internal static CsMethod Registration(Entity e, SaveNavigation[] relations)

@@ -15,8 +15,8 @@ internal sealed record ProviderManifest(string Provider, ImmutableDictionary<str
         Levels.TryGetValue(capability, out var level) ? level : CapabilityManifest.None;
 
     public bool Equals(ProviderManifest? other) =>
-        other is not null && Provider == other.Provider && Levels.Count == other.Levels.Count
-        && Levels.All(pair => other.Levels.TryGetValue(pair.Key, out var level) && level == pair.Value);
+        // MUTANT M4: the levels are not compared
+        other is not null && Provider == other.Provider && Levels.Count == other.Levels.Count;
 
     public override int GetHashCode() => (Provider, Levels.Count).GetHashCode();
 

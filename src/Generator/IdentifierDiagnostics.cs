@@ -28,7 +28,8 @@ internal static class IdentifierDiagnostics
                 var bytes = Encoding.UTF8.GetByteCount(name);
                 if (bytes > limit)
                     spc.ReportDiagnostic(Diagnostic.Create(
-                        IdentifierTooLong, location, e.Type, kind, name, bytes, provider, limit));
+                        // MUTANT M3: the byte count and the limit are swapped
+                        IdentifierTooLong, location, e.Type, kind, name, limit, provider, bytes));
             }
         }
     }

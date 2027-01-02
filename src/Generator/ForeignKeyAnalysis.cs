@@ -123,8 +123,6 @@ internal sealed class ForeignKeyAnalysis
         { Error(owner, intent, "ExternalBaseline"); return null; }
         if (!owner.Managed || owner.IsView || !target.Managed || target.IsView)
         { Error(owner, intent, "UnmanagedEndpoint"); return null; }
-        if (OrmGenerator.Dropped(owner) || OrmGenerator.Dropped(target))
-        { Error(owner, intent, "UnknownRelation"); return null; }
         return target;
     }
 
@@ -139,6 +137,7 @@ internal sealed class ForeignKeyAnalysis
     private void Reference(Entity owner, string targetFull, string property, ForeignKeyIntent intent)
     {
         if (OrmGenerator.Refused(owner)) { Error(owner, intent, "UnsupportedKey"); return; }
+        // MUTANT M1: the dropped-endpoint guard of Endpoint is removed
         var target = Endpoint(owner, targetFull, intent);
         if (target is null) return;
         var primary = Key(owner, target, intent);
