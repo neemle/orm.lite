@@ -61,7 +61,7 @@ internal static class ForeignKeyFixture
         Refuses(Slice.Generate(source, libraries), expected(source));
     }
 
-    /// <summary>As <see cref="OneChange"/>, beside one diagnostic that may or may not be reported.</summary>
+    /// <summary>As <see cref="OneChange"/>, beside one diagnostic that may be reported once or not at all.</summary>
     internal static void OneChangeBeside(
         string extra, string[] keys, string find, string replacement, Func<string, string> unpinned,
         Func<string, string[]> expected)
@@ -69,9 +69,10 @@ internal static class ForeignKeyFixture
         Succeeds(extra, keys);
         var source = Changed(extra, find, replacement);
         var run = Slice.Generate(source);
-        var other = unpinned(source);
+        var diagnostics = run.Diagnostics.ToList();
+        diagnostics.Remove(unpinned(source));
 
-        Refuses(run with { Diagnostics = run.Diagnostics.Where(d => d != other).ToList() }, expected(source));
+        Refuses(run with { Diagnostics = diagnostics }, expected(source));
     }
 
     /// <summary>As <see cref="OneChange"/>, for a change that leaves the fixture with one compiler error.</summary>

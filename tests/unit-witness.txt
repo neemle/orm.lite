@@ -871,4 +871,4 @@ Neemle.OrmLite.Tests.Unit.Gaps.GeneratorAccessToIdentifiers.ForeignKeyLinkTests	
 Neemle.OrmLite.Tests.Unit.Gaps.GeneratorAccessToIdentifiers.ForeignKeyAttributeTests	foreign key attributes read from odd sources (ORML-341)
 Neemle.OrmLite.Tests.Unit.Gaps.GeneratorAccessToIdentifiers.GeneratorGuardTests	the guard around the emit steps (ORML-341)
 Neemle.OrmLite.Tests.Unit.Gaps.GeneratorAccessToIdentifiers.GraphBindingTests	graph and save bindings (ORML-341)
-Neemle.OrmLite.Tests.Unit.Gaps.GeneratorAccessToIdentifiers.IdentifierLimitNameTests	identifier limits on every kind of name (ORML-341)
+Neemle.OrmLite.Tests.Unit.Gaps.GeneratorAccessToIdentifiers.IdentifierLimitNameTests	identifier limits on table, view, column, index, join table and constraint names (ORML-341)

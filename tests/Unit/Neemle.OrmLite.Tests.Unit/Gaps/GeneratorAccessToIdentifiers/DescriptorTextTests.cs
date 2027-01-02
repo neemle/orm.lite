@@ -8,17 +8,20 @@ public sealed class DescriptorTextTests
         var run = Slice.Generate(Slice.Usings + """
             [Table("entries")] [SoftDelete(Tenant = SoftDeleteAttribute.Platform)]
             public class Log2Entry { public System.Guid Id { get; set; } public System.DateTime? DeletedAt { get; set; } }
+            [Table("lines")] [SoftDelete(Tenant = SoftDeleteAttribute.Platform)]
+            public class Order_Line { public System.Guid Id { get; set; } public System.DateTime? DeletedAt { get; set; } }
             [Table("items")] [SoftDelete(Tenant = SoftDeleteAttribute.Platform)]
-            public class Order_Item { public System.Guid Id { get; set; } public System.DateTime? DeletedAt { get; set; } }
+            public class OrderItem { public System.Guid Id { get; set; } public System.DateTime? DeletedAt { get; set; } }
             [Table("marks")] [SoftDelete(Tenant = SoftDeleteAttribute.Platform)]
             public class 表Data { public System.Guid Id { get; set; } public System.DateTime? DeletedAt { get; set; } }
             """);
 
         Slice.Same([], run.Diagnostics);
-        Slice.InOrder(
+        Slice.Same(
             [
                 Slice.Call("Log2EntryOrm", "SoftDelete(\"DeletedAt\", \"deleted_at\", \"log2_entry\")"),
-                Slice.Call("Order_ItemOrm", "SoftDelete(\"DeletedAt\", \"deleted_at\", \"order_item\")"),
+                Slice.Call("Order_LineOrm", "SoftDelete(\"DeletedAt\", \"deleted_at\", \"order_line\")"),
+                Slice.Call("OrderItemOrm", "SoftDelete(\"DeletedAt\", \"deleted_at\", \"order_item\")"),
                 Slice.Call("表DataOrm", "SoftDelete(\"DeletedAt\", \"deleted_at\", \"表data\")"),
             ],
             run.Calls("SoftDelete"));

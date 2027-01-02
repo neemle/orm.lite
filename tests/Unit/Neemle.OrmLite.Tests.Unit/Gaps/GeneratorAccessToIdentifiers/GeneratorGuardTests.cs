@@ -41,6 +41,22 @@ public sealed class GeneratorGuardTests
             run.Diagnostics.Select(Slice.Line));
     }
 
+    [Fact(DisplayName = "the reported type is the type that was thrown")]
+    public void Another_type_of_failure_keeps_its_own_name()
+    {
+        var run = Run(spc => Guard(spc, "Check", () => throw new NotSupportedException("other")));
+
+        Slice.Same(
+            [
+                Slice.Error(
+                    Slice.Nowhere, "ORMLITE031",
+                    "Check failed on this input and produced no output: NotSupportedException: other. This is a defect "
+                    + "of the generator, not of your declarations; report it together with the declaration that "
+                    + "triggers it."),
+            ],
+            run.Diagnostics.Select(Slice.Line));
+    }
+
     [Theory(DisplayName = "a cancellation leaves the guard and is not reported")]
     [InlineData(false)]
     [InlineData(true)]

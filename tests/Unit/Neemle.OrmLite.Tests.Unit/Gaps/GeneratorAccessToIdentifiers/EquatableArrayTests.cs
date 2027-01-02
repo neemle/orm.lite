@@ -16,7 +16,7 @@ public sealed class EquatableArrayTests
         var twin = array.Equals(Of("x", "y"));
         Assert.True(twin);
         Assert.Equal(Of("x", "y").GetHashCode(), array.GetHashCode());
-        foreach (var other in new object?[] { Of("y", "x"), Of("x"), Of("x", "y", "z"), "x", null })
+        foreach (var other in new object?[] { Of("y", "x"), Of("x", "z"), Of("x"), Of("x", "y", "z"), "x", null })
         {
             var same = array.Equals(other);
             Assert.False(same, other?.ToString() ?? "null");

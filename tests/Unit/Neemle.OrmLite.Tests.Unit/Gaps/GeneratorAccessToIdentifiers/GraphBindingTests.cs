@@ -40,6 +40,36 @@ public sealed class GraphBindingTests
             Collections(run, "FloorOrm"));
     }
 
+    [Fact(DisplayName = "a reference binding is present only with a foreign key, read as the key's type")]
+    public void The_foreign_key_is_read_by_its_kind()
+    {
+        var run = Slice.Generate(Slice.Usings + """
+            [Table("areas")] public class Area { public string Id { get; set; } = ""; }
+            [Table("zones")] public class Zone { public int Id { get; set; } }
+            [Table("stalls")] public class Stall
+            {
+                public System.Guid Id { get; set; }
+                public string? AreaId { get; set; }
+                public int? ZoneId { get; set; }
+                public string HomeCode { get; set; } = "";
+                public Area? Area { get; set; }
+                public Zone? Zone { get; set; }
+                [Reference("HomeCode")] public Area Home { get; set; } = null!;
+            }
+            """);
+
+        Slice.Same([], run.Diagnostics);
+        Slice.InOrder(
+            [
+                Reference("Stall", "Area", "string", "Area", "area_id",
+                    "e.AreaId != null, e.AreaId switch { null => \"\", var key => key }"),
+                Reference("Stall", "Zone", "int", "Zone", "zone_id",
+                    "e.ZoneId != null, e.ZoneId.GetValueOrDefault()"),
+                Reference("Stall", "Area", "string", "Home", "home_code", "true, e.HomeCode"),
+            ],
+            Bindings(run, "StallOrm", "GraphReferenceBinding"));
+    }
+
     [Fact(DisplayName = "a soft-delete entity with a tenant, a label, owners or listed columns gets no save binding")]
     public void Scoped_soft_delete_entities_get_no_save_binding()
     {
@@ -160,10 +190,18 @@ public sealed class GraphBindingTests
         + ", " + key + ">(\"" + navigation + "\", \"" + column + "\", e => e.Id, e => new global::Neemle.OrmLite.GraphKey<"
         + key + ">(" + read + "), (e, value) => e." + navigation + " = value)");
 
-    private static IEnumerable<string> Collections(Outcome run, string type) => run.Methods(type)
+    private static string Reference(
+        string source, string target, string key, string navigation, string column, string read) => Slice.Flat(
+        "new global::Neemle.OrmLite.GraphReferenceBinding<global::Fixture." + source + ", global::Fixture." + target
+        + ", " + key + ">(\"" + navigation + "\", \"" + column + "\", e => new global::Neemle.OrmLite.GraphKey<"
+        + key + ">(" + read + "), (e, value) => e." + navigation + " = value)");
+
+    private static IEnumerable<string> Collections(Outcome run, string type) =>
+        Bindings(run, type, "GraphCollectionBinding");
+
+    private static IEnumerable<string> Bindings(Outcome run, string type, string binding) => run.Methods(type)
         .Single(m => m.Identifier.Text == "RegisterGraph")
         .DescendantNodes().OfType<ObjectCreationExpressionSyntax>()
-        .Where(c => c.Type.DescendantNodesAndSelf().OfType<GenericNameSyntax>().First().Identifier.Text
-            == "GraphCollectionBinding")
+        .Where(c => c.Type.DescendantNodesAndSelf().OfType<GenericNameSyntax>().First().Identifier.Text == binding)
         .Select(c => Slice.Flat(c));
 }

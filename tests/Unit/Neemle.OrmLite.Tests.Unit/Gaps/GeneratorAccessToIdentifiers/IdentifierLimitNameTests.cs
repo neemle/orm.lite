@@ -2,7 +2,8 @@ using Microsoft.CodeAnalysis;
 
 namespace Neemle.OrmLite.Tests.Unit.Gaps.GeneratorAccessToIdentifiers;
 
-// ORMLITE034: every kind of name an entity has, against the one provider of three that states a limit.
+// ORMLITE034: the names of a table, a view, a column, an index, a join table and a constraint, against the one
+// provider of three that states a limit. The key columns of a join table are not covered here.
 public sealed class IdentifierLimitNameTests
 {
     private const string Constraint = "fk_entry_owner_limit";
@@ -40,7 +41,8 @@ public sealed class IdentifierLimitNameTests
         }
         """;
 
-    [Fact(DisplayName = "each name past the limit is reported with its bytes, and a long constraint name withholds the schema")]
+    [Fact(DisplayName = "a table, view, column, index, join table or constraint name past the limit is reported with its "
+        + "bytes, and a long constraint name withholds the schema")]
     public void Every_long_name_is_reported()
     {
         var run = Generate(Long);

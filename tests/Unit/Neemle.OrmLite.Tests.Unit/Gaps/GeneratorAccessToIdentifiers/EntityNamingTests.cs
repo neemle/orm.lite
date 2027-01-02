@@ -38,11 +38,11 @@ public sealed class EntityNamingTests
 
         Slice.Same([], run.Diagnostics);
         Slice.InOrder(
-            ["Left_PassportOrm", "Left_PassportOrm", "Left_PassportOrm", "Left_PassportOrm"],
-            Named(run, "Left_PersonOrm", "LoadPassportAsync"));
+            [Slice.Flat("Left_PassportOrm.Descriptor"), Slice.Flat("Left_PassportOrm.Map")],
+            Bound(run, "Left_PersonOrm", "LoadPassportAsync"));
         Slice.InOrder(
-            ["Left_PersonOrm", "Left_PersonOrm", "Left_PersonOrm", "Left_PersonOrm"],
-            Named(run, "Left_PassportOrm", "LoadPersonAsync"));
+            [Slice.Flat("Left_PersonOrm.Descriptor"), Slice.Flat("Left_PersonOrm.Map")],
+            Bound(run, "Left_PassportOrm", "LoadPersonAsync"));
         Assert.True(run.Declares("Right_PersonOrm"));
         Assert.True(run.Declares("Right_PassportOrm"));
     }
@@ -67,9 +67,14 @@ public sealed class EntityNamingTests
             run.ClassNames.Where(n => n.EndsWith("Orm", StringComparison.Ordinal)));
     }
 
-    private static IEnumerable<string> Named(Outcome run, string type, string method) => run.Methods(type)
+    /// <summary>The members of generated classes the loader binds, each once: how often it reads one is its own
+    /// business.</summary>
+    private static IEnumerable<string> Bound(Outcome run, string type, string method) => run.Methods(type)
         .Where(m => m.Identifier.Text == method)
-        .SelectMany(m => m.DescendantNodes().OfType<IdentifierNameSyntax>())
-        .Select(n => n.Identifier.Text)
-        .Where(n => n.EndsWith("Orm", StringComparison.Ordinal));
+        .SelectMany(m => m.DescendantNodes().OfType<MemberAccessExpressionSyntax>())
+        .Where(a => a.Expression is IdentifierNameSyntax name
+            && name.Identifier.Text.EndsWith("Orm", StringComparison.Ordinal))
+        .Select(a => Slice.Flat(a))
+        .Distinct()
+        .Order(StringComparer.Ordinal);
 }
