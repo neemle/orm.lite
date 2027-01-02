@@ -1188,18 +1188,10 @@ Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<ForeignKeysAsync>
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<ForeignKeysAsync>b__22_6(string)	1	0
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<ForeignKeysAsync>b__22_8(string)	1	0
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<ForeignKeysAsync>b__22_9(Neemle.OrmLite.Sqlite.TableColumn)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<IndexesAsync>b__20_0(Neemle.OrmLite.CatalogIndex)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<IndexesAsync>b__20_1(Neemle.OrmLite.Sqlite.SchemaObject)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<IndexesAsync>b__20_2(Neemle.OrmLite.Sqlite.SchemaObject)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<IndexesAsync>b__20_3(Neemle.OrmLite.Sqlite.SchemaObject)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<IndexesAsync>b__20_4(object[])	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<IndexesAsync>b__20_5(object[])	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<IndexesAsync>b__20_6(object[])	1	2
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<TableColumnsAsync>b__9_0(object[])	0	1
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c__DisplayClass14_0	<ViewAsync>b__0(Neemle.OrmLite.Sqlite.SchemaObject)	1	2
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c__DisplayClass22_0	<ForeignKeysAsync>b__7(Neemle.OrmLite.Sqlite.ForeignKeyText)	2	6
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<ForeignKeysAsync>d__22	MoveNext()	27	26
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<IndexesAsync>d__20	MoveNext()	11	6
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<ViewAsync>d__14	MoveNext()	3	2
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnReaders	RefuseInDefinitions(System.Collections.Generic.IEnumerable<Neemle.OrmLite.Sqlite.TableDefinition>, string, string)	0	4
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnReaders	RefuseReferences(Neemle.OrmLite.Sqlite.SchemaObject, string, string, string)	0	1
@@ -1319,6 +1311,8 @@ Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonModel	Write(Neemle.OrmLite
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonModel	WriteString(string, System.Text.StringBuilder)	14	8
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMetadataResources	Failure(System.Exception, System.Collections.Generic.IReadOnlyList<System.Exception>, System.Threading.CancellationToken)	11	14
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMetadataResources.<FinishAsync>d__2	MoveNext()	2	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<LiveOnlyIndexAsync>d__14	MoveNext()	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<RefuseAmbiguousAsync>d__10	MoveNext()	0	1
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteNode	Accept(Neemle.OrmLite.Nodes.INodeVisitor)	1	1
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog	.ctor(Neemle.OrmLite.Sqlite.SqliteProvider, Neemle.OrmLite.OrphanGuardSession)	1	0
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog	ReadColumn(Neemle.OrmLite.EntityDescriptor, System.Data.Common.DbDataReader)	3	4

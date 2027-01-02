@@ -104,7 +104,7 @@ public sealed class DropPlanTests
             .Read(Schema, schema)
             .Read(Indexes(Docs), Listed("ix_other"), Listed("ix_code"), Listed("sqlite_autoindex_s2_docs_1", true, "pk"))
             .Read(Terms("ix_other"), Term(0, "note"))
-            .Read(Terms("ix_code"), Term(0, "code"), Term(1, null, key: false))
+            .Read(Terms("ix_code"), Term(0, "code"), Term(1, null), Term(2, null, key: false))
             .Read(Schema, marked)
             .Read(Marker("column:s2_docs.code"), ["kept"]);
 

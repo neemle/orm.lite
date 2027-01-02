@@ -145,6 +145,7 @@ public sealed class ReconcilePlanTests
             new Call(Fn.Coalesce, [new ColumnRef("price"), new ColumnRef("name")]), "coalesce(\"price\", \"name\")"),
         ["a function of a function"] = (
             new Call(Fn.Length, [new Call(Fn.Lower, [new ColumnRef("price")])]), "length(lower(\"price\"))"),
+        ["a term that is no column and no call"] = (new IntLit(1), "1"),
     };
 
     [Theory(DisplayName = "a term that overrides no column is written without reading the catalogue")]
@@ -152,6 +153,7 @@ public sealed class ReconcilePlanTests
     [InlineData("an order without a collation")]
     [InlineData("two arguments")]
     [InlineData("a function of a function")]
+    [InlineData("a term that is no column and no call")]
     public async Task A_plain_term_reads_nothing(string name)
     {
         var database = new ScriptedSqlite();
