@@ -2,7 +2,7 @@ namespace Neemle.OrmLite.Tests.Unit.Gaps.GeneratorAccessToIdentifiers;
 
 public sealed class EntityScanTests
 {
-    [Fact(DisplayName = "a link takes the table, key column and key type of its target, by default where the target states none")]
+    [Fact(DisplayName = "a link takes the table, key column and key type of its target, naming the table by default")]
     public void A_link_reads_its_target()
     {
         var run = Slice.Generate(Slice.Usings + """
@@ -14,20 +14,19 @@ public sealed class EntityScanTests
                 [ManyToMany("post_counters", "post_id", "counter_id")]
                 public System.Collections.Generic.List<Counter> Counters { get; set; } = new();
             }
-            [Table(null!)] public class TagItem { public System.Guid Code { get; set; } }
+            [Table(null!)] public class TagItem { [Key] public int Code { get; set; } }
             [Table("counters")] public class Counter { public long Id { get; set; } }
             """);
 
         Slice.Same([], run.Diagnostics);
         Slice.InOrder(
             [
-                Slice.Call("PostOrm", "Link(\"Tags\", \"post_tags\", \"post_id\", \"tag_id\", \"tag_item\", \"id\", null, true)"),
+                Slice.Call("PostOrm", "Link(\"Tags\", \"post_tags\", \"post_id\", \"tag_id\", \"tag_item\", \"code\", null, true)"),
                 Slice.Call("PostOrm", "Link(\"Counters\", \"post_counters\", \"post_id\", \"counter_id\", \"counters\", \"id\", null, true)"),
             ],
             run.Calls("Link"));
-        var guid = Slice.Flat("global::System.Guid");
         Slice.InOrder(
-            ["AddTagAsync " + guid, "RemoveTagAsync " + guid, "AddCounterAsync long", "RemoveCounterAsync long"],
+            ["AddTagAsync int", "RemoveTagAsync int", "AddCounterAsync long", "RemoveCounterAsync long"],
             run.Methods("PostOrm")
                 .Where(m => m.ParameterList.Parameters is [_, _, _, { Identifier.Text: "otherId" }])
                 .Select(m => m.Identifier.Text + " " + Slice.Flat(m.ParameterList.Parameters[3].Type!)));

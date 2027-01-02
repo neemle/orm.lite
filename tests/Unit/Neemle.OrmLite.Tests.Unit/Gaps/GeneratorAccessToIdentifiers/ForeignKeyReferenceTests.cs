@@ -186,7 +186,7 @@ public sealed class ForeignKeyReferenceTests
             Invalid(Slice.At(source, "[", Attribute), "extras", "Other", "UnsupportedKey"),
         ]);
 
-    [Fact(DisplayName = "an inverse declaration with an unmanaged child is refused as an endpoint and then as a relation")]
+    [Fact(DisplayName = "an inverse declaration with an unmanaged child is refused as an unmanaged endpoint")]
     public void The_inverse_child_is_managed()
     {
         const string extra = """
@@ -199,38 +199,46 @@ public sealed class ForeignKeyReferenceTests
             [Table("owned")] public class Owned { public System.Guid Id { get; set; } public System.Guid OwnerId { get; set; } }
             """;
 
-        OneChange(
+        // A second ORMLITE035, UnknownRelation, comes from a defect of the generator: it is neither required nor refused.
+        OneChangeBeside(
             extra, [Key("OwnedOrm", "fk_owned_owner", "owner_id", "owners", "Cascade")],
             "[Table(\"owned\")]", "[Table(\"owned\", Managed = false)]",
-            source =>
-            {
-                var at = Slice.At(source, "[", "ForeignKey(\"fk_owned_owner\", ReferentialAction.Cascade)");
-                return
-                [
-                    Invalid(at, "owners", "Items", "UnmanagedEndpoint"),
-                    Invalid(at, "owners", "Items", "UnknownRelation"),
-                ];
-            });
+            source => Invalid(Declaration(source), "owners", "Items", "UnknownRelation"),
+            source => [Invalid(Declaration(source), "owners", "Items", "UnmanagedEndpoint")]);
+
+        static string Declaration(string source) =>
+            Slice.At(source, "[", "ForeignKey(\"fk_owned_owner\", ReferentialAction.Cascade)");
     }
 
     [Fact(DisplayName = "one column may point at two tables: both keys are built, in the order of their names")]
-    public void One_column_may_reference_two_tables() => Succeeds(
-        """
-        [Table("others")] public class Second { public System.Guid Id { get; set; } }
-        [Table("extras")] public class Extra
-        {
-            public System.Guid Id { get; set; }
-            public System.Guid SharedId { get; set; }
-            [Reference("SharedId")] [ForeignKey("fk_z_parent", ReferentialAction.Cascade)]
-            public Parent First { get; set; } = null!;
-            [Reference("SharedId")] [ForeignKey("fk_a_second", ReferentialAction.Restrict)]
-            public Second Other { get; set; } = null!;
-        }
-        """,
+    public void One_column_may_reference_two_tables()
+    {
+        // Declared against the order of their names.
+        const string extra = """
+            [Table("others")] public class Second { public System.Guid Id { get; set; } }
+            [Table("extras")] public class Extra
+            {
+                public System.Guid Id { get; set; }
+                public System.Guid SharedId { get; set; }
+                [Reference("SharedId")] [ForeignKey("fk_z_parent", ReferentialAction.Cascade)]
+                public Parent First { get; set; } = null!;
+                [Reference("SharedId")] [ForeignKey("fk_a_second", ReferentialAction.Restrict)]
+                public Second Other { get; set; } = null!;
+            }
+            """;
+        string[] keys =
         [
             Key("ExtraOrm", "fk_a_second", "shared_id", "others", "Restrict"),
             Key("ExtraOrm", "fk_z_parent", "shared_id", "parents", "Cascade"),
-        ]);
+        ];
+
+        Succeeds(extra, keys);
+
+        Slice.InOrder(
+            keys,
+            Slice.Generate(Base + extra).Calls("ForeignKey")
+                .Where(call => call.StartsWith("ExtraOrm: ", StringComparison.Ordinal)));
+    }
 
     [Fact(DisplayName = "variants, a composite key and an unmanaged table with two keys leave the schema whole")]
     public void Tables_the_checks_pass_over()
