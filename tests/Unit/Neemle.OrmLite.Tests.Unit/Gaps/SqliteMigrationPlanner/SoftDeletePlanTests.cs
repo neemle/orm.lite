@@ -67,7 +67,8 @@ public sealed class SoftDeletePlanTests
     }
 
     // The drop of the column forgets the marker, and the removal forgets it again. Only the effect is asserted: the
-    // forget may appear once or twice, and the reads of the second one may be made or left out.
+    // column is dropped once, the forget may appear once or twice, and the reads of the second one may be made or
+    // left out.
     [Fact(DisplayName = "the column of this version with no soft row is dropped, and its marker forgotten after it")]
     public async Task The_column_is_removed()
     {
@@ -93,6 +94,7 @@ public sealed class SoftDeletePlanTests
 
         Assert.Equal([Drop, Forget(Key)], plan.Distinct());
         Assert.Equal(Drop, plan[0]);
+        Assert.Single(plan, statement => statement == Drop);
     }
 
     private static readonly NodeList Terms = [new ColumnRef("a"), new ColumnRef("b")];

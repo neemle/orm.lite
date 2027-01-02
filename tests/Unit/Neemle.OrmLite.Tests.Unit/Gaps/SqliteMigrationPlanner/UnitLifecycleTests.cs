@@ -77,14 +77,16 @@ public sealed class UnitLifecycleTests
         database.Done();
     }
 
-    // Whether the failure leaves DisposeAsync is not asserted: either is allowed here.
+    // Whether the failure leaves DisposeAsync is not asserted: either is allowed here. So is a second attempt within
+    // the same disposal, which succeeds: the unit may make it or leave it out.
     [Fact(DisplayName = "enforcement is restored outside any transaction and without a caller's token, even when it fails")]
     public async Task A_failing_restore_is_still_attempted()
     {
         var failure = new ScriptedDbException("busy");
         var database = new ScriptedSqlite()
             .Run(Catalogue.EnforcementOff)
-            .Fail(Catalogue.EnforcementOn, failure);
+            .Fail(Catalogue.EnforcementOn, failure)
+            .MayRun(Catalogue.EnforcementOn);
         using var caller = new CancellationTokenSource();
         database.Token = caller.Token;
         var unit = await Planning.Planner.BeginUnitAsync(database, [Rebuilding], caller.Token);

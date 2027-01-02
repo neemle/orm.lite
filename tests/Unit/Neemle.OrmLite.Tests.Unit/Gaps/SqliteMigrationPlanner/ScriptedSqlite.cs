@@ -37,6 +37,13 @@ internal sealed class ScriptedSqlite : DbConnection
         return this;
     }
 
+    // A statement that the unit may send or leave out, and that succeeds: only at the end of a script.
+    public ScriptedSqlite MayRun(string text)
+    {
+        _steps.Enqueue(new Step(text, false, [], null, true));
+        return this;
+    }
+
     public ScriptedSqlite Run(string text)
     {
         _steps.Enqueue(new Step(text, false, [], null, false));
