@@ -37,8 +37,7 @@ internal static class OneToOneReader
 
     private static bool Attributes(IPropertySymbol property, AttributeData? owner, AttributeData? inverse) =>
         !HasAttr(property, Prefix + "NotAColumnAttribute") && !(owner is not null && inverse is not null)
-        && !HasAttr(property, Prefix + "CalculatedLowerAttribute")
-        && !HasAttr(property, Prefix + "ManyToManyAttribute") && Reference(property, owner);
+        && !HasAttr(property, Prefix + "CalculatedLowerAttribute") && Reference(property, owner);
 
     private static bool Reference(IPropertySymbol property, AttributeData? owner) =>
         owner is null || AttrArg(property, Prefix + "ReferenceAttribute") is not { } reference

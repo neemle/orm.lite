@@ -21,7 +21,7 @@ internal static class RelationPolicyReader
         var issues = new List<PolicyIssue>();
         foreach (var property in PropertiesOf(type)) ReadProperty(property, declarations, issues);
         var limits = ReadLimits(type, declarations, issues);
-        if (declarations.Count == 0) return entity;
+        if (declarations.Count == 0 && type.GetAttributes().All(a => !Is(a, LimitsAttribute))) return entity;
         return entity with { LoadingPolicy = new PolicyMetadata(declarations.ToImmutableArray(), limits,
             issues.ToImmutableArray()) };
     }

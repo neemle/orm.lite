@@ -35,9 +35,9 @@ internal static class OrphanSafetyReader
         {
             PropertyDeclarationSyntax { ExpressionBody: null, AccessorList: { } accessors } declaration =>
                 !declaration.Modifiers.Any(SyntaxKind.PartialKeyword)
-                && accessors.Accessors.All(a => a.Body is null && a.ExpressionBody is null),
+                && accessors.Accessors.All(a => a.Body is null),
             ParameterSyntax { Parent: ParameterListSyntax { Parent: RecordDeclarationSyntax } } =>
-                property.GetMethod?.IsImplicitlyDeclared != true,
+                property.GetMethod?.IsImplicitlyDeclared == true,
             _ => false,
         });
 

@@ -104,7 +104,7 @@ internal static class IndexTerms
         {
             if (word != "nulls" || Nulls != 0 || i + 1 >= tokens.Length) return false;
             var side = tokens[i + 1].ToLowerInvariant();
-            if (side is not ("first" or "last" or "middle")) return false;
+            if (side is not ("first" or "last")) return false;
             Nulls = side == "first" ? NullsFirst : NullsLast;
             i++;
             return true;

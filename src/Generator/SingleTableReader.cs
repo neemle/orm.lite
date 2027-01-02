@@ -263,7 +263,7 @@ internal static class SingleTableReader
             Entity = v.Entity with
             {
                 Props = v.Entity.Props.Select(p => root.Entity.Props.Any(r => r.Name == p.Name) ? p
-                    : Unmarked(p with { Version = false, Generated = p.Generated },
+                    : Unmarked(p with { Version = false, Generated = p.Generated && !p.IsKey },
                         v.Overrides.Contains(p.Name))).ToImmutableArray(),
                 Relations = v.Entity.Relations.Where(r => !redeclared.Contains(r.Nav)).ToImmutableArray(),
                 Collections = v.Entity.Collections.Where(c => !redeclared.Contains(c.Nav)).ToImmutableArray(),

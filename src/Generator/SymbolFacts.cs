@@ -123,7 +123,7 @@ internal static class SymbolFacts
     }
 
     internal static bool NamedBool(AttributeData a, string name) =>
-        a.NamedArguments.Any(n => n.Key == name && n.Value.Value is not false);
+        a.NamedArguments.Any(n => n.Key == name && n.Value.Value is true);
 
     internal static bool NamedBoolOrDefault(ISymbol s, string attribute, string name, bool fallback)
     {
@@ -144,7 +144,7 @@ internal static class SymbolFacts
     {
         var a = FirstAttr(s, "Neemle.OrmLite.NumericAttribute");
         if (a is not { ConstructorArguments.Length: 2 }) return (0, 0);
-        return (a.ConstructorArguments[0].Value is int p ? p : 0, a.ConstructorArguments[1].Value is int q ? q : 0);
+        return (a.ConstructorArguments[0].Value is int p ? p : 18, a.ConstructorArguments[1].Value is int q ? q : 4);
     }
 
     internal static string? AttrArg(ISymbol s, string name)
