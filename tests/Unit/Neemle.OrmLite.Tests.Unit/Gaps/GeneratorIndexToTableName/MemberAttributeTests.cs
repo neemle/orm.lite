@@ -50,6 +50,8 @@ public sealed class MemberAttributeTests
     [InlineData("public decimal StockRank { get; set; }", "Decimal", false, "")]
     [InlineData("\n#nullable disable\npublic System.Nullable<int> StockRank { get; set; }\n#nullable restore\n",
         "Int32", true, "")]
+    [InlineData("[JsonColumn] public int[] StockRank { get; set; } = new int[0];", "Json", false, "")]
+    [InlineData("[JsonColumn] public int[]? StockRank { get; set; }", "Json", true, "")]
     public void A_column_takes_the_nullability_and_the_shape_of_its_property(
         string member, string type, bool nullable, string shape)
     {
