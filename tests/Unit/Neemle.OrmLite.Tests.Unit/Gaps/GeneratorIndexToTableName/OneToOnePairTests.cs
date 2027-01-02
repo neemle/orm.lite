@@ -127,7 +127,8 @@ public sealed class OneToOnePairTests
 
         var run = IndexRun.Generate(source);
 
-        Withholds(run, BadgeRefused(source, "InvalidInverse"), OwnerRefused(source, "InvalidInverse"));
+        Withholds(run, BadgeRefused(source, "InvalidInverse"),
+            Refused(source, "Team? ", "AccountOwner", "StaffBadge", "InvalidInverse"));
     }
 
     [Fact]
