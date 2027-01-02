@@ -104,6 +104,28 @@ public sealed class ProbeTests
     }
 
     [Fact]
+    public void P6_an_inverse_declaration_is_not_refused_for_a_child_navigation_of_the_same_name()
+    {
+        var run = Slice.Generate(Slice.Usings + """
+            [Table("others")] public class Stranger { public System.Guid Id { get; set; } }
+            [Table("parents")] public class Parent
+            {
+                public System.Guid Id { get; set; }
+                [ForeignKey("fk_child_parent", ReferentialAction.Cascade)]
+                public System.Collections.Generic.List<Child> Items { get; set; } = new();
+            }
+            [Table("children")] public class Child
+            {
+                public System.Guid Id { get; set; }
+                public System.Guid ParentId { get; set; }
+                public Stranger? Items { get; set; }
+            }
+            """);
+
+        Slice.Same(["ORMLITE026"], run.Diagnostics.Select(f => f.Split(" | ")[1]));
+    }
+
+    [Fact]
     public void P5_a_reference_to_a_class_that_is_no_entity_does_not_break_the_build()
     {
         var run = Slice.Generate(Slice.Usings + """
